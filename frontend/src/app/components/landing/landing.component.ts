@@ -40,18 +40,6 @@ export class LandingComponent implements AfterViewInit, OnDestroy {
   @ViewChild('rootEl') rootEl?: ElementRef<HTMLElement>;
   @ViewChild('scrollTrack') scrollTrack?: ElementRef<HTMLElement>;
   @ViewChild('dialCanvas') dialCanvas?: ElementRef<HTMLCanvasElement>;
-  @ViewChild('cadSection') cadSection?: ElementRef<HTMLElement>;
-  @ViewChild('modulesSection') modulesSection?: ElementRef<HTMLElement>;
-
-  modProgress = 0;
-  readonly modLayers = [
-    { name: 'EmbedRoute (wgpu)', spec: 'Zero CUDA', pct: 28, color: '#5865F2' },
-    { name: 'pgvector HNSW + BM25', spec: '384-dim', pct: 20, color: '#23A55A' },
-    { name: 'AST Tool Sandbox', spec: 'Isolated IPC', pct: 16, color: '#F0B232' },
-    { name: 'Redis Cancel & PubSub', spec: '<1ms flag', pct: 12, color: '#5865F2' },
-    { name: 'SHA-256 Audit Chain', spec: 'Tamper-proof', pct: 14, color: '#23A55A' },
-    { name: 'Ollama q4_k Pull', spec: 'Local LLM', pct: 10, color: '#949BA4' }
-  ];
 
   readonly brandCopyright = BRAND_COPYRIGHT;
   readonly installCmd = 'docker compose up -d';
@@ -61,31 +49,6 @@ export class LandingComponent implements AfterViewInit, OnDestroy {
   activeChapterIndex = 0;
   showScrubber = false;
   selectedSegmentId = 'embedroute';
-
-  // Light-mode CAD toolbox scroll state
-  cadProgress = 0;
-  readonly cadNodes = ['Trigger Input', 'before_model Hook', 'Progressive Skills', 'Hybrid RAG (HNSW)', 'Qwen2.5 / Ollama', 'MCP Tool Call', 'Loop Guard', 'SHA-256 Audit'];
-  readonly cadSpecs = [
-    { k: 'mode', v: 'react' },
-    { k: 'max_steps', v: '8' },
-    { k: 'doom_loop', v: '2x block' },
-    { k: 'cancel_flag', v: 'redis ttl' },
-    { k: 'streaming', v: 'sse token' }
-  ];
-  readonly cadLeftCallouts = [
-    { text: 'HARNESS', d: 'M 142 96 L 178 96 L 268 140', cx: 268, cy: 140, ty: 100 },
-    { text: 'HOOKS', d: 'M 142 140 L 190 140 L 264 162', cx: 264, cy: 162, ty: 144 },
-    { text: 'SKILLS', d: 'M 142 184 L 182 184 L 262 184', cx: 262, cy: 184, ty: 188 },
-    { text: 'LOOP GUARD', d: 'M 142 228 L 196 228 L 268 206', cx: 268, cy: 206, ty: 232 },
-    { text: 'WEBHOOKS', d: 'M 142 272 L 214 272 L 280 228', cx: 280, cy: 228, ty: 276 }
-  ];
-  readonly cadRightCallouts = [
-    { text: 'HYBRID RAG', d: 'M 558 96 L 522 96 L 432 140', cx: 432, cy: 140, ty: 100 },
-    { text: 'MCP 2.0', d: 'M 558 140 L 510 140 L 436 162', cx: 436, cy: 162, ty: 144 },
-    { text: 'AST SANDBOX', d: 'M 558 184 L 518 184 L 438 184', cx: 438, cy: 184, ty: 188 },
-    { text: 'SHA-256', d: 'M 558 228 L 504 228 L 432 206', cx: 432, cy: 206, ty: 232 },
-    { text: 'EMBEDROUTE', d: 'M 558 272 L 486 272 L 420 228', cx: 420, cy: 228, ty: 276 }
-  ];
 
   readonly chapters: ChapterMeta[] = [
     {
@@ -210,62 +173,14 @@ export class LandingComponent implements AfterViewInit, OnDestroy {
     return this.runtimeSegments.find((s) => s.id === this.selectedSegmentId) || this.runtimeSegments[0];
   }
 
-  get cadLineOffset(): number {
-    return Math.max(0, 1000 - this.cadProgress * 1350);
-  }
-
-  get cadPlayheadMs(): string {
-    return String(Math.round(this.cadProgress * 1059)).padStart(4, '0');
-  }
-
-  get cadTilt(): number {
-    return -10 + this.cadProgress * 20;
-  }
-
-  get cadPct(): number {
-    return Math.round(this.cadProgress * 100);
-  }
-
-  get modVramGb(): string {
-    return (2.0 - this.modProgress * 1.15).toFixed(2);
-  }
-
-  get modBarScale(): number {
-    return Math.max(0.42, 1 - this.modProgress * 0.56);
-  }
-
   ngAfterViewInit(): void {
     this.startDialCanvas();
     this.initAnimeScrollChoreography();
-    this.bindCadScroll();
   }
-
-  private bindCadScroll(): void {
-    const updateSections = () => {
-      const vh = window.innerHeight;
-      const cadEl = this.cadSection?.nativeElement;
-      if (cadEl) {
-        const rect = cadEl.getBoundingClientRect();
-        this.cadProgress = Math.min(1, Math.max(0, (vh - rect.top) / (rect.height + vh * 0.25)));
-      }
-      const modEl = this.modulesSection?.nativeElement;
-      if (modEl) {
-        const rect = modEl.getBoundingClientRect();
-        this.modProgress = Math.min(1, Math.max(0, (vh - rect.top) / (rect.height + vh * 0.25)));
-      }
-    };
-    const target = this.scrollContainer || window;
-    target.addEventListener('scroll', updateSections, { passive: true });
-    updateSections();
-    this.cadCleanup = () => target.removeEventListener('scroll', updateSections);
-  }
-
-  private cadCleanup: (() => void) | null = null;
 
   ngOnDestroy(): void {
     if (this.copyTimer) clearTimeout(this.copyTimer);
     if (this.rafId !== null) cancelAnimationFrame(this.rafId);
-    if (this.cadCleanup) this.cadCleanup();
     if (this.scope) this.scope.revert();
   }
 

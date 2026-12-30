@@ -114,7 +114,10 @@ def _messages_to_openai(messages: list[BaseMessage]) -> list[dict[str, Any]]:
                 }
             )
         elif isinstance(msg, AIMessage):
-            entry: dict[str, Any] = {"role": "assistant", "content": _flatten_content(msg.content)}
+            flat = _flatten_content(msg.content)
+            if not flat.strip() and not msg.tool_calls:
+                continue
+            entry: dict[str, Any] = {"role": "assistant", "content": flat}
             if msg.tool_calls:
                 entry["tool_calls"] = [
                     {
@@ -232,77 +235,95 @@ class OpenAICompatibleChatModel(BaseChatModel):
 
         url = f"{self.base_url.rstrip('/')}/chat/completions"
 
-        if self.token_callback and not self.bound_tools:
-            stream_payload = dict(payload, stream=True)
-            with httpx.Client(timeout=self.timeout_seconds) as client:
-                with client.stream("POST", url, json=stream_payload, headers=headers) as resp:
-                    if resp.status_code >= 400:
-                        raw = resp.read().decode("utf-8", errors="replace")
-                        self._raise_for_backend_error(resp.status_code, raw, url)
-                    ctype = (resp.headers.get("content-type") or "").lower()
-                    if "text/event-stream" in ctype:
-                        chunks: list[str] = []
-                        tool_delta_map: dict[int, dict[str, Any]] = {}
-                        for line in resp.iter_lines():
-                            if not line:
-                                continue
-                            if not line.startswith("data:"):
-                                continue
-                            raw_data = line[5:].strip()
-                            if raw_data == "[DONE]":
-                                break
-                            try:
-                                evt = json.loads(raw_data)
-                            except json.JSONDecodeError:
-                                continue
-                            choices = evt.get("choices") or []
-                            if not choices:
-                                continue
-                            delta = choices[0].get("delta") or {}
-                            text = delta.get("content") or ""
-                            if text:
-                                chunks.append(text)
+        # Clean up EmbedRoute's naive `role: content` concatenation for local Qwen/small models
+        is_embedroute_local = "127.0.0.1:8080" in self.base_url or "localhost:8080" in self.base_url
+        if is_embedroute_local:
+            payload["max_tokens"] = min(int(settings.llm_max_tokens or 96), 64)
+            # Keep EmbedRoute 0.5B decoding greedy & drop empty/stale turns to avoid flat-template drift
+            payload["temperature"] = 0.0
+            last_user = next(
+                (m["content"] for m in reversed(payload["messages"]) if m.get("role") == "user" and m.get("content", "").strip()),
+                None,
+            )
+            if last_user and len(payload["messages"]) > 1:
+                payload["messages"] = [{"role": "user", "content": last_user}]
+
+        def _invoke_once(req_payload: dict[str, Any]) -> tuple[str, list[dict[str, Any]]]:
+            if self.token_callback and not self.bound_tools:
+                stream_payload = dict(req_payload, stream=True)
+                with httpx.Client(timeout=self.timeout_seconds) as client:
+                    with client.stream("POST", url, json=stream_payload, headers=headers) as resp:
+                        if resp.status_code >= 400:
+                            raw = resp.read().decode("utf-8", errors="replace")
+                            self._raise_for_backend_error(resp.status_code, raw, url)
+                        ctype = (resp.headers.get("content-type") or "").lower()
+                        if "text/event-stream" in ctype:
+                            chunks: list[str] = []
+                            tool_delta_map: dict[int, dict[str, Any]] = {}
+                            for line in resp.iter_lines():
+                                if not line or not line.startswith("data:"):
+                                    continue
+                                raw_data = line[5:].strip()
+                                if raw_data == "[DONE]":
+                                    break
                                 try:
-                                    self.token_callback(text)
-                                except Exception:
-                                    pass
-                            for tc in delta.get("tool_calls") or []:
-                                idx = int(tc.get("index", 0))
-                                slot = tool_delta_map.setdefault(
-                                    idx,
-                                    {"id": tc.get("id") or f"call_{uuid.uuid4().hex[:8]}", "function": {"name": "", "arguments": ""}},
-                                )
-                                fn = tc.get("function") or {}
-                                if fn.get("name"):
-                                    slot["function"]["name"] += str(fn["name"])
-                                if fn.get("arguments"):
-                                    slot["function"]["arguments"] += str(fn["arguments"])
-                        ai_message = AIMessage(
-                            content="".join(chunks),
-                            tool_calls=_parse_tool_calls(list(tool_delta_map.values())) if tool_delta_map else [],
-                        )
-                        return ChatResult(generations=[ChatGeneration(message=ai_message)])
+                                    evt = json.loads(raw_data)
+                                except json.JSONDecodeError:
+                                    continue
+                                choices = evt.get("choices") or []
+                                if not choices:
+                                    continue
+                                delta = choices[0].get("delta") or {}
+                                text = delta.get("content") or ""
+                                if text:
+                                    chunks.append(text)
+                                    try:
+                                        self.token_callback(text)
+                                    except Exception:
+                                        pass
+                                for tc in delta.get("tool_calls") or []:
+                                    idx = int(tc.get("index", 0))
+                                    slot = tool_delta_map.setdefault(
+                                        idx,
+                                        {"id": tc.get("id") or f"call_{uuid.uuid4().hex[:8]}", "function": {"name": "", "arguments": ""}},
+                                    )
+                                    fn = tc.get("function") or {}
+                                    if fn.get("name"):
+                                        slot["function"]["name"] += str(fn["name"])
+                                    if fn.get("arguments"):
+                                        slot["function"]["arguments"] += str(fn["arguments"])
+                            return (
+                                "".join(chunks),
+                                _parse_tool_calls(list(tool_delta_map.values())) if tool_delta_map else [],
+                            )
+                        data = json.loads(resp.read().decode("utf-8", errors="replace"))
+            else:
+                with httpx.Client(timeout=self.timeout_seconds) as client:
+                    resp = client.post(url, json=req_payload, headers=headers)
+                    if resp.status_code >= 400:
+                        self._raise_for_backend_error(resp.status_code, resp.text, url)
+                    data = resp.json()
 
-                    # Backend returned non-SSE JSON despite stream=True
-                    data = json.loads(resp.read().decode("utf-8", errors="replace"))
-        else:
-            with httpx.Client(timeout=self.timeout_seconds) as client:
-                resp = client.post(url, json=payload, headers=headers)
-                if resp.status_code >= 400:
-                    self._raise_for_backend_error(resp.status_code, resp.text, url)
-                data = resp.json()
+            choices = data.get("choices") or []
+            if not choices:
+                raise ValueError(f"Empty choices returned by {url}")
+            msg_obj = choices[0].get("message") or {}
+            content_str = (msg_obj.get("content") or "").strip()
+            if content_str and self.token_callback:
+                try:
+                    self.token_callback(content_str)
+                except Exception:
+                    pass
+            return content_str, _parse_tool_calls(msg_obj.get("tool_calls"))
 
-        choices = data.get("choices") or []
-        if not choices:
-            raise ValueError(f"Empty choices returned by {url}")
-        msg_obj = choices[0].get("message") or {}
-        content = msg_obj.get("content") or ""
-        if content and self.token_callback:
-            try:
-                self.token_callback(content)
-            except Exception:
-                pass
-        tool_calls = _parse_tool_calls(msg_obj.get("tool_calls"))
+        content, tool_calls = _invoke_once(payload)
+        if not content.strip() and not tool_calls:
+            # Retry once without stop sequences if model emitted empty stop prefix
+            retry_payload = dict(payload)
+            retry_payload.pop("stop", None)
+            content, tool_calls = _invoke_once(retry_payload)
+            content = content.replace("<|endoftext|>", "").replace("<|im_end|>", "").strip()
+
         ai_message = AIMessage(content=content, tool_calls=tool_calls)
         return ChatResult(generations=[ChatGeneration(message=ai_message)])
 
