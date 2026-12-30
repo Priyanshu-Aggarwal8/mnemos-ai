@@ -279,8 +279,15 @@ export class CreateAgentComponent implements OnInit, OnDestroy {
   }
 
   finishConnect(targetId: string, event: MouseEvent): void {
+    if (!this.connectingFromId) {
+      // Do NOT stopPropagation when simply releasing a node drag!
+      this.draggingNode = null;
+      this.isWireDragging = false;
+      return;
+    }
     event.stopPropagation();
-    if (!this.connectingFromId || this.connectingFromId === targetId) {
+    if (this.connectingFromId === targetId) {
+      this.draggingNode = null;
       this.isWireDragging = false;
       return;
     }
@@ -300,6 +307,7 @@ export class CreateAgentComponent implements OnInit, OnDestroy {
     }
     this.connectingFromId = null;
     this.isWireDragging = false;
+    this.draggingNode = null;
   }
 
   startDrag(node: GraphNode, event: MouseEvent): void {
@@ -334,6 +342,11 @@ export class CreateAgentComponent implements OnInit, OnDestroy {
   @HostListener('window:mousemove', ['$event'])
   onWindowMouseMove(event: MouseEvent): void {
     if (!this.draggingNode) return;
+    // Safety net: if left mouse button is no longer held, release the node immediately
+    if (event.buttons === 0) {
+      this.draggingNode = null;
+      return;
+    }
     const pt = this.canvasPoint(event);
     this.draggingNode.x = Math.max(12, Math.round(pt.x - this.dragOffsetX));
     this.draggingNode.y = Math.max(12, Math.round(pt.y - this.dragOffsetY));
@@ -342,6 +355,13 @@ export class CreateAgentComponent implements OnInit, OnDestroy {
   @HostListener('window:mouseup')
   onWindowMouseUp(): void {
     this.draggingNode = null;
+    this.isWireDragging = false;
+  }
+
+  @HostListener('window:blur')
+  onWindowBlur(): void {
+    this.draggingNode = null;
+    this.isWireDragging = false;
   }
 
   @HostListener('document:keydown.escape')

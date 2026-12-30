@@ -82,26 +82,17 @@
 .wb-chip { font: 600 0.56rem/1 var(--font-mono); padding: 0.16rem 0.35rem; border-radius: 3px; background: var(--bg-panel); color: var(--text-muted); &.is-lit { color: var(--text-primary); border: 1px solid var(--card-contrast); } &.is-gpu { background: var(--success-soft); color: var(--success); } }
 .wb-rail__empty { padding: 1.25rem 0.95rem; font: 400 0.75rem/1.4 var(--font-mono); color: var(--text-muted); }
 
-/* COLUMN 3: AGENT SESSION WINDOW */
-.sess { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; background: var(--bg-chat); }
-
-.sess-hd {
-  height: 3.1rem; flex-shrink: 0; padding: 0.35rem 1.15rem 0;
-  display: flex; align-items: center; justify-content: space-between; gap: 0.75rem;
-  background: transparent; border-bottom: none;
+/* COLUMN 3: SINGLE-HEADER OPEN AGENT CANVAS */
+.sess { position: relative; flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; background: var(--bg-chat); }
+.sess-float-left { position: absolute; top: 0.75rem; left: 0.85rem; z-index: 12; display: flex; align-items: center; gap: 0.25rem; }
+.sess-float-right { position: absolute; top: 0.75rem; right: 1rem; z-index: 12; display: flex; align-items: center; gap: 0.4rem; }
+.sess-corner-btn { background: var(--bg-panel); box-shadow: var(--shadow-card); }
+.sess-mini-act {
+  display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.2rem 0.5rem;
+  border: none; border-radius: 6px; background: transparent; color: var(--text-muted);
+  font: 600 0.66rem/1 var(--font-mono); cursor: pointer;
+  &:hover, &.is-on { background: var(--bg-surface); color: var(--text-primary); }
 }
-.sess-hd__left { display: flex; align-items: center; gap: 0.5rem; min-width: 0; flex: 1; }
-.sess-hd__agent { display: flex; align-items: center; gap: 0.6rem; margin-left: 0.25rem; }
-.sess-hd__name { font: 700 0.92rem/1.15 var(--font-display); color: var(--text-primary); }
-.sess-hd__meta { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font: 500 0.68rem/1.2 var(--font-mono); color: var(--text-muted); margin-top: 0.12rem; span { margin-right: 0.35rem; } }
-.sess-hd__right { display: flex; align-items: center; gap: 0.4rem; flex-shrink: 0; }
-.sess-avatar-sm {
-  width: 2.05rem; height: 2.05rem; border-radius: 9px; flex-shrink: 0;
-  background: linear-gradient(135deg, #6C78F8, #5865F2); color: #FFF;
-  box-shadow: inset 0 1px 0 rgba(255,255,255,0.25), 0 2px 8px rgba(88,101,242,0.28);
-  display: inline-flex; align-items: center; justify-content: center; font: 700 0.7rem/1 var(--font-mono);
-}
-.sess-btn { height: 1.9rem; min-width: 1.9rem; padding: 0 0.45rem; border-radius: 7px; border: none; background: var(--bg-main); color: var(--text-secondary); font: 600 0.72rem/1 var(--font-display); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; &:hover, &.is-on { color: var(--text-primary); background: var(--brand-soft); } &--text { padding: 0 0.65rem; } }
 .sess-status { display: inline-flex; align-items: center; gap: 0.38rem; padding: 0.26rem 0.6rem; border-radius: 999px; background: var(--bg-main); font: 700 0.6rem/1 var(--font-mono); letter-spacing: 0.05em; color: var(--text-muted); i { width: 6px; height: 6px; border-radius: 999px; background: var(--text-muted); } &[data-state='running'] { color: var(--brand); i { background: var(--brand); animation: wbPulse 1s ease infinite; } } &[data-state='approval'] { color: var(--warning); i { background: var(--warning); animation: wbPulse 700ms ease infinite; } } &[data-state='done'] { color: var(--success); i { background: #23A55A; } } &[data-state='error'] { color: var(--danger); i { background: #DA373C; } } }
 
 /* Slim Execution Pipeline Strip */
@@ -121,7 +112,7 @@
 .sess-alert { margin: 0.75rem 1.25rem 0; padding: 0.65rem 0.9rem; border-radius: 6px; background: var(--danger-soft); border: 1px solid rgba(237, 66, 69, 0.35); color: var(--danger); font-size: 0.82rem; }
 
 /* Scrollable Session Timeline */
-.sess-scroll { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 1.5rem clamp(1rem, 3vw, 2.25rem); }
+.sess-scroll { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 3.75rem clamp(1rem, 3vw, 2.25rem) 1.5rem; }
 .sess-inner { width: 100%; max-width: 56rem; margin: 0 auto; display: flex; flex-direction: column; gap: 1.15rem; }
 
 /* Empty Session Card */

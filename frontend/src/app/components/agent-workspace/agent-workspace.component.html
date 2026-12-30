@@ -137,92 +137,24 @@
 
   <div *ngIf="!rightCollapsed" class="wb-sash" [class.is-on]="isDragging && activeDragSide === 'right'" (mousedown)="startRightResize($event)"></div>
 
-  <!-- COLUMN 3: TRUE AGENT SESSION WINDOW -->
+  <!-- COLUMN 3: TRUE SINGLE-HEADER AGENT CANVAS (Claude / ChatGPT style) -->
   <section class="sess">
 
-    <!-- Refined Session Header with Crisp Lucide SVG Icons -->
-    <header class="sess-hd">
-      <div class="sess-hd__left">
-        <button type="button" class="ui-icon-btn" [class.is-active]="!leftCollapsed" (click)="toggleLeftPanel()" [title]="leftCollapsed ? 'Show sidebar' : 'Hide sidebar'" aria-label="Toggle sidebar">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M9 3v18"/></svg>
-        </button>
-        <button type="button" class="ui-icon-btn" [class.is-active]="!rightCollapsed" (click)="toggleRightPanel()" [title]="rightCollapsed ? 'Show agents' : 'Hide agents'" aria-label="Toggle agent rail">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M15 3v18"/></svg>
-        </button>
+    <!-- Subtle Floating Corner Toggles (zero stacked header row!) -->
+    <div class="sess-float-left">
+      <button type="button" class="ui-icon-btn sess-corner-btn" [class.is-active]="!leftCollapsed" (click)="toggleLeftPanel()" [title]="leftCollapsed ? 'Show sidebar' : 'Hide sidebar'" aria-label="Toggle sidebar">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M9 3v18"/></svg>
+      </button>
+      <button type="button" class="ui-icon-btn sess-corner-btn" [class.is-active]="!rightCollapsed" (click)="toggleRightPanel()" [title]="rightCollapsed ? 'Show agents' : 'Hide agents'" aria-label="Toggle agent rail">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M15 3v18"/></svg>
+      </button>
+    </div>
 
-        <div class="sess-hd__div"></div>
-
-        <div class="sess-hd__agent min-w-0">
-          <span class="sess-avatar-sm">{{ agentInitials }}</span>
-          <div class="min-w-0">
-            <div class="sess-hd__name truncate">{{ selectedAgent?.name || 'Agent Session' }}</div>
-            <div class="sess-hd__meta truncate">
-              <span>{{ selectedAgent?.model_name || 'no model' }}</span>
-              <span class="hidden xl:inline">·</span>
-              <span class="hidden xl:inline">{{ documents.length }} PDF</span>
-              <span class="hidden xl:inline">·</span>
-              <span class="hidden xl:inline">{{ selectedAgentBoundToolNames.length }} Tool</span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div class="sess-hd__right">
-        <span class="sess-status" [attr.data-state]="lastExecutionStatus">
-          <i></i>{{ liveStatusLabel }}
-        </span>
-
-        <div class="sess-act-group">
-          <button type="button" class="sess-act-btn" [class.is-on]="showSpecDrawer" (click)="showSpecDrawer = !showSpecDrawer" title="Inspect agent specs">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>
-            <span class="hidden sm:inline">Specs</span>
-          </button>
-          <button type="button" class="sess-act-btn hidden sm:inline-flex" (click)="saveCurrentChat()" title="Save snapshot">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
-            <span>Save</span>
-          </button>
-        </div>
-
-        <button type="button" class="btn-accent sess-new-btn" (click)="newSession()" title="Start new session">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
-          <span>New</span>
-        </button>
-      </div>
-    </header>
-
-    <!-- Floating Glass Specs Card (replaces cramped full-width raw code dump) -->
-    <div *ngIf="showSpecDrawer && selectedAgent" class="specs-pop-wrap">
-      <div class="specs-pop" role="region" aria-label="Agent specifications">
-        <div class="specs-pop__hd">
-          <div class="flex items-center gap-2 min-w-0">
-            <span class="sess-avatar-xs">{{ agentInitials }}</span>
-            <div class="min-w-0">
-              <div class="specs-pop__title truncate">{{ selectedAgent.name }}</div>
-              <div class="specs-pop__sub">Active Session Configuration</div>
-            </div>
-          </div>
-          <button type="button" class="ui-icon-btn" (click)="showSpecDrawer = false" aria-label="Close specs">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
-          </button>
-        </div>
-
-        <p class="specs-pop__desc">{{ selectedAgent.purpose }}</p>
-
-        <div class="specs-grid">
-          <div class="specs-cell"><span>Provider</span><strong>{{ selectedAgent.provider || 'embedroute' }}</strong></div>
-          <div class="specs-cell"><span>Model</span><strong class="truncate" [title]="selectedAgent.model_name">{{ selectedAgent.model_name }}</strong></div>
-          <div class="specs-cell"><span>Session</span><strong>{{ sessionId | slice:0:8 }}</strong></div>
-          <div class="specs-cell"><span>Knowledge</span><strong>{{ documents.length }} PDF(s)</strong></div>
-          <div class="specs-cell"><span>MCP</span><strong>{{ selectedAgentMcpCount }} server(s)</strong></div>
-        </div>
-
-        <div class="specs-pop__ft" *ngIf="selectedAgentBoundToolNames.length > 0">
-          <div class="flex items-center flex-wrap gap-1.5">
-            <span class="specs-chip" *ngFor="let tn of selectedAgentBoundToolNames"><i></i>{{ tn }}</span>
-          </div>
-          <a routerLink="/tools/create" class="specs-link">Manage Tools →</a>
-        </div>
-      </div>
+    <div class="sess-float-right">
+      <button type="button" class="btn-accent sess-new-btn" (click)="newSession()" title="Start new session">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+        <span class="hidden sm:inline">New chat</span>
+      </button>
     </div>
 
     <!-- Slim Pipeline Execution Strip (visible when active/done/error) -->
@@ -301,6 +233,41 @@
       </div>
     </div>
 
+    <!-- Floating Glass Specs Card anchored neatly above composer -->
+    <div *ngIf="showSpecDrawer && selectedAgent" class="specs-pop-wrap">
+      <div class="specs-pop" role="region" aria-label="Agent specifications">
+        <div class="specs-pop__hd">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="sess-avatar-xs">{{ agentInitials }}</span>
+            <div class="min-w-0">
+              <div class="specs-pop__title truncate">{{ selectedAgent.name }}</div>
+              <div class="specs-pop__sub">Active Session Configuration</div>
+            </div>
+          </div>
+          <button type="button" class="ui-icon-btn" (click)="showSpecDrawer = false" aria-label="Close specs">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+          </button>
+        </div>
+
+        <p class="specs-pop__desc">{{ selectedAgent.purpose }}</p>
+
+        <div class="specs-grid">
+          <div class="specs-cell"><span>Provider</span><strong>{{ selectedAgent.provider || 'embedroute' }}</strong></div>
+          <div class="specs-cell"><span>Model</span><strong class="truncate" [title]="selectedAgent.model_name">{{ selectedAgent.model_name }}</strong></div>
+          <div class="specs-cell"><span>Session</span><strong>{{ sessionId | slice:0:8 }}</strong></div>
+          <div class="specs-cell"><span>Knowledge</span><strong>{{ documents.length }} PDF(s)</strong></div>
+          <div class="specs-cell"><span>MCP</span><strong>{{ selectedAgentMcpCount }} server(s)</strong></div>
+        </div>
+
+        <div class="specs-pop__ft" *ngIf="selectedAgentBoundToolNames.length > 0">
+          <div class="flex items-center flex-wrap gap-1.5">
+            <span class="specs-chip" *ngFor="let tn of selectedAgentBoundToolNames"><i></i>{{ tn }}</span>
+          </div>
+          <a routerLink="/tools/create" class="specs-link">Manage Tools →</a>
+        </div>
+      </div>
+    </div>
+
     <!-- Pinned Session Composer -->
     <footer class="sess-comp">
       <div *ngIf="isExecuting" class="busy-line" aria-hidden="true"></div>
@@ -337,8 +304,18 @@
           </button>
         </div>
         <div class="sess-comp__hint">
-          <span>Enter to send · Shift+Enter for newline</span>
-          <span class="hidden sm:inline font-mono">{{ sessionId ? 'session ' + (sessionId | slice:0:8) : '' }}</span>
+          <div class="flex items-center gap-2">
+            <button type="button" class="sess-mini-act" [class.is-on]="showSpecDrawer" (click)="showSpecDrawer = !showSpecDrawer">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>
+              <span>Specs</span>
+            </button>
+            <button type="button" class="sess-mini-act hidden sm:inline-flex" (click)="saveCurrentChat()">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+              <span>Save</span>
+            </button>
+            <span class="sess-status" [attr.data-state]="lastExecutionStatus"><i></i>{{ liveStatusLabel }}</span>
+          </div>
+          <span class="hidden sm:inline font-mono">{{ selectedAgent?.model_name || '' }}{{ sessionId ? ' · ' + (sessionId | slice:0:8) : '' }}</span>
         </div>
       </div>
     </footer>
