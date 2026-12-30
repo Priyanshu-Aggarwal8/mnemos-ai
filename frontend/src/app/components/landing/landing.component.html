@@ -1,158 +1,169 @@
-<div class="mnemos-landing">
+<div #rootEl class="mnemos-scroll-root">
 
   <!-- ========================================================
-       STAGE 1: PURE OBSIDIAN HERO + SCULPTURAL CRT DIAL
+       PINNED 480vh SCROLL CHOREOGRAPHY TRACK
+       Powered by real animejs v5.1.0 createTimeline + onScroll
        ======================================================== -->
-  <section class="hero-stage">
-    <div class="hero-inner">
-      <div class="hero-copy">
-        <h1 class="hero-title">
-          Agent engine<br />
-          for local<br />
-          GPUs.
-        </h1>
-        <p class="hero-subtitle">
-          Fast, zero-CUDA, multi-tenant workspace to orchestrate hybrid RAG, sandboxed tools, and MCP servers.
-        </p>
+  <section #scrollTrack class="scroll-track">
+    <div class="stage-pin">
+
+      <!-- Moving, Morphing, Exploding Central Mnemos Core -->
+      <div class="morph-core" aria-hidden="true">
+        <div class="ring-ext ring-ext-1"></div>
+        <div class="ring-ext ring-ext-2"></div>
+        <canvas #dialCanvas class="morph-core__canvas"></canvas>
+        <span class="sat sat-rag">RAG</span>
+        <span class="sat sat-mcp">MCP</span>
+        <span class="sat sat-gpu">GPU</span>
       </div>
 
-      <div class="hero-dial-wrap" aria-hidden="true">
-        <canvas #dialCanvas class="hero-dial-canvas"></canvas>
-      </div>
-    </div>
-
-    <div class="hero-bottom-bar">
-      <div class="hero-cmd-cluster">
-        <button type="button" class="ui-command" (click)="copyInstallCmd()" title="Copy startup command">
-          <code>{{ installCmd }}</code>
-          <span class="ui-command__copy">{{ copiedCmd ? '✓' : '⧉' }}</span>
-        </button>
-        <button type="button" (click)="scrollToSubsystems()" class="hero-outline-btn">
-          Learn more <span aria-hidden="true">⌄</span>
-        </button>
-      </div>
-
-      <div class="hero-runtime-slot">
-        <span class="hero-runtime-label">RUNTIME ENGINE</span>
-        <a routerLink="/settings" class="hero-runtime-box">EMBEDROUTE · 384D</a>
-      </div>
-    </div>
-  </section>
-
-  <!-- ========================================================
-       STAGE 2: SUBSYSTEM FEATURED CARDS
-       ======================================================== -->
-  <section id="subsystems" class="subsystems-stage">
-    <div class="stage-container">
-      <div class="stage-header">
-        <span class="mono-tag mb-3"><span class="mono-dot" style="--dot-color: var(--sig-red);"></span>Architecture</span>
-        <h2 class="stage-title">Six engines. One workspace.</h2>
-        <p class="stage-subtitle">Every layer owns a clear boundary, typed schema, and isolated runtime path.</p>
-      </div>
-
-      <div class="bento-grid">
-        <article *ngFor="let item of subsystems"
-                 class="card-featured bento-card"
-                 [style.--card-accent]="item.accent">
-          <div class="bento-card__top">
-            <span class="mono-tag">
-              <span class="mono-dot" [style.--dot-color]="item.accent"></span>
-              {{ item.tag }}
-            </span>
-            <span class="bento-card__idx">{{ item.index }}</span>
-          </div>
-          <h3 class="bento-card__title">{{ item.title }}</h3>
-          <p class="bento-card__desc">{{ item.desc }}</p>
-          <pre class="bento-card__code"><code>{{ item.code }}</code></pre>
-        </article>
-      </div>
-    </div>
-  </section>
-
-  <!-- ========================================================
-       STAGE 3: WARM STONE CONTRAST BAND (#dfd9d4)
-       ======================================================== -->
-  <section class="stone-stage">
-    <div class="stage-container">
-      <div class="stone-head">
-        <span class="mono-tag" style="color: rgba(44,40,37,0.68);">
-          <span class="mono-dot" style="--dot-color: #2C2825;"></span>
-          Modular runtime
-        </span>
-        <h2 class="stone-title">Zero bloat. Full control.</h2>
-        <p class="stone-subtitle">Select a layer to inspect how Mnemos AI replaces heavy CUDA stacks.</p>
-      </div>
-
-      <div class="bundle-bar" role="tablist" aria-label="Runtime stack layers">
-        <button *ngFor="let seg of runtimeSegments"
-                type="button"
-                class="bundle-bar__seg"
-                [class.bundle-bar__seg--active]="selectedSegmentId === seg.id"
-                [style.flex]="seg.share"
-                [style.background]="seg.color"
-                [attr.title]="seg.label"
-                (click)="selectSegment(seg.id)">
-        </button>
-      </div>
-
-      <div class="bundle-legend">
-        <button *ngFor="let seg of runtimeSegments"
-                type="button"
-                class="bundle-chip"
-                [class.bundle-chip--active]="selectedSegmentId === seg.id"
-                (click)="selectSegment(seg.id)">
-          <span class="mono-dot" [style.--dot-color]="seg.color"></span>
-          {{ seg.label }}
-        </button>
-      </div>
-
-      <div class="stone-inspector">
-        <div class="stone-inspector__meta">
-          <span class="mono-tag" style="color: rgba(44,40,37,0.68);">
-            <span class="mono-dot" [style.--dot-color]="selectedSegment.color"></span>
-            {{ selectedSegment.role }}
-          </span>
-          <span class="stone-inspector__metric">{{ selectedSegment.metric }}</span>
+      <!-- CHAPTER 01: HERO -->
+      <div class="chapter ch-hero">
+        <div class="hero-copy">
+          <h1 class="hero-title hero-in">
+            Agent engine<br />
+            for local<br />
+            GPUs.
+          </h1>
+          <p class="hero-sub hero-in">
+            Fast, zero-CUDA, multi-tenant workspace to orchestrate hybrid RAG, sandboxed tools, and MCP servers.
+          </p>
         </div>
-        <h3 class="stone-inspector__title">{{ selectedSegment.label }}</h3>
-        <p class="stone-inspector__desc">{{ selectedSegment.detail }}</p>
       </div>
-    </div>
-  </section>
 
-  <!-- ========================================================
-       STAGE 4: CTA & PRECISION MONO FOOTER
-       ======================================================== -->
-  <section class="cta-stage">
-    <div class="stage-container">
-      <div class="cta-panel">
-        <div class="cta-panel__body">
-          <span class="mono-tag mb-3"><span class="mono-dot" style="--dot-color: var(--sig-green);"></span>Deploy locally</span>
-          <h2 class="cta-panel__title">Start orchestrating.</h2>
-          <p class="cta-panel__desc">Launch Postgres, Redis, EmbedRoute, FastAPI, and the Angular studio locally.</p>
-          <div class="cta-panel__actions">
-            <button type="button" (click)="goToLogin()" class="btn-accent cta-btn">Create Workspace</button>
-            <a routerLink="/workspace" class="btn-secondary cta-btn">Open Studio</a>
+      <div class="hero-bottom-bar hero-in">
+        <div class="hero-cmd-cluster">
+          <button type="button" class="ui-command" (click)="copyInstallCmd()" title="Copy startup command">
+            <code>{{ installCmd }}</code>
+            <span>{{ copiedCmd ? '✓' : '⧉' }}</span>
+          </button>
+          <button type="button" class="hero-outline-btn" (click)="jumpToChapter(1)">
+            Scroll to explore <span>⌄</span>
+          </button>
+        </div>
+        <div class="hero-runtime-slot">
+          <span class="hero-runtime-lbl">RUNTIME ENGINE</span>
+          <a routerLink="/settings" class="hero-runtime-box">EMBEDROUTE · 384D</a>
+        </div>
+      </div>
+
+      <!-- CHAPTER 02: HYBRID RAG (LEFT) -->
+      <div class="chapter ch-rag">
+        <div class="ch-panel ch-panel--left" style="--c: #26F2D5;">
+          <span class="mono-tag"><span class="mono-dot" style="--dot-color: #26F2D5;"></span>02 / Hybrid RAG</span>
+          <h2 class="ch-title">Dense + lexical recall.</h2>
+          <p class="ch-desc">
+            Fuses <code>pgvector</code> HNSW embeddings with Postgres GIN BM25 via Reciprocal Rank Fusion and optional EmbedRoute reranking — emitting real source citations over WebSocket.
+          </p>
+          <pre class="ch-code"><code>fused = reciprocal_rank_fusion(
+  dense_rows,   # pgvector HNSW
+  lexical_rows, # ts_rank_cd BM25
+  k=60
+)
+ranked = rerank_documents(q, docs, top_n=3)</code></pre>
+        </div>
+      </div>
+
+      <!-- CHAPTER 03: MCP & SANDBOX (RIGHT) -->
+      <div class="chapter ch-mcp">
+        <div class="ch-panel ch-panel--right" style="--c: #7C85FF;">
+          <span class="mono-tag"><span class="mono-dot" style="--dot-color: #7C85FF;"></span>03 / MCP &amp; Sandbox</span>
+          <h2 class="ch-title">Isolated tools. Open protocol.</h2>
+          <p class="ch-desc">
+            AST validation blocks dunder traversal, forbidden imports, and <code>__builtins__</code>. Connect external Streamable HTTP MCP servers with encrypted auth headers and org-scoped HITL approval gates.
+          </p>
+          <pre class="ch-code"><code>client = HttpMcpClient(
+  endpoint_url=server.url,
+  auth_header=decrypt(server.auth)
+)
+info, tools = client.discover_tools()</code></pre>
+        </div>
+      </div>
+
+      <!-- CHAPTER 04: EMBEDROUTE GPU (WARM STONE BAND!) -->
+      <div class="chapter ch-gpu">
+        <div class="ch-panel ch-panel--left ch-panel--stone">
+          <span class="mono-tag" style="color: rgba(44,40,37,0.72);"><span class="mono-dot" style="--dot-color: #2C2825;"></span>04 / Zero-CUDA Runtime</span>
+          <h2 class="ch-title" style="color: #2C2825;">Runs on any GPU.</h2>
+          <p class="ch-desc" style="color: rgba(44,40,37,0.76);">
+            One Rust + wgpu sidecar handles 384d embeddings, reranking, and routing on Vulkan, DX12, or Metal — click any layer below.
+          </p>
+
+          <div class="bundle-bar">
+            <button *ngFor="let seg of runtimeSegments"
+                    type="button"
+                    class="bundle-bar__seg"
+                    [class.is-on]="selectedSegmentId === seg.id"
+                    [style.flex]="seg.share"
+                    [style.background]="seg.color"
+                    (click)="selectSegment(seg.id)"></button>
+          </div>
+          <div class="bundle-chips">
+            <button *ngFor="let seg of runtimeSegments"
+                    type="button"
+                    class="bundle-chip"
+                    [class.is-on]="selectedSegmentId === seg.id"
+                    (click)="selectSegment(seg.id)">
+              <i [style.background]="seg.color"></i>{{ seg.label }}
+            </button>
+          </div>
+          <div class="stone-card">
+            <div class="stone-card__top">
+              <strong>{{ selectedSegment.label }}</strong>
+              <span>{{ selectedSegment.metric }}</span>
+            </div>
+            <p>{{ selectedSegment.detail }}</p>
           </div>
         </div>
-        <div class="cta-spectrum" aria-hidden="true">
-          <span style="background: #FF4B4B;"></span>
-          <span style="background: #FFA828;"></span>
-          <span style="background: #FFD66A;"></span>
-          <span style="background: #8DFF55;"></span>
-          <span style="background: #26F2D5;"></span>
-          <span style="background: #7C85FF;"></span>
+      </div>
+
+      <!-- CHAPTER 05: DEPLOY & LAUNCH (CENTER) -->
+      <div class="chapter ch-deploy">
+        <div class="deploy-card">
+          <span class="mono-tag mb-3"><span class="mono-dot" style="--dot-color: #8DFF55;"></span>05 / Ready</span>
+          <h2 class="deploy-title">Start orchestrating.</h2>
+          <p class="deploy-desc">
+            Launch Postgres, Redis, EmbedRoute, FastAPI, and the Angular studio locally in one command.
+          </p>
+          <div class="deploy-actions">
+            <button type="button" (click)="goToLogin()" class="ui-rainbow deploy-btn">Launch Studio</button>
+            <a routerLink="/workspace" class="hero-outline-btn deploy-btn">Open Workspace →</a>
+          </div>
         </div>
       </div>
+
+      <!-- Scroll-Linked Floating Scrubber + Live Chapter Snippet -->
+      <div class="scrubber" [class.is-visible]="showScrubber">
+        <pre class="scrubber__code"><code>{{ activeChapter.snippet }}</code></pre>
+        <div class="scrubber__bar">
+          <div class="scrubber__labels">
+            <button *ngFor="let ch of chapters; let i = index"
+                    type="button"
+                    [class.is-on]="activeChapterIndex === i"
+                    [style.--c]="ch.accent"
+                    (click)="jumpToChapter(i)">
+              {{ ch.num }} {{ ch.label }}
+            </button>
+          </div>
+          <div class="ruler-track">
+            <span *ngFor="let t of rulerTicks" class="ruler-tick" [class.is-maj]="t % 12 === 0"></span>
+            <span class="ruler-cursor"
+                  [style.left.%]="scrollProgress * 100"
+                  [style.background]="activeChapter.accent"></span>
+          </div>
+        </div>
+      </div>
+
     </div>
   </section>
 
+  <!-- CLEAN MONO FOOTER -->
   <footer class="app-footer">
-    <div class="stage-container">
+    <div class="footer-wrap">
       <div class="app-footer__grid">
         <div>
-          <div class="footer-wordmark"><strong>mnem</strong><span>os</span><i class="footer-dot"></i></div>
-          <p class="footer-note">Zero-CUDA, GPU-accelerated multi-tenant agent workspace.</p>
+          <div class="footer-wordmark"><strong>mnem</strong><span>os</span><i></i></div>
+          <p class="footer-note">Local-first, zero-CUDA, GPU-accelerated multi-tenant agent workspace.</p>
         </div>
         <div>
           <div class="app-footer__heading">Platform</div>
@@ -181,27 +192,8 @@
       </div>
       <div class="app-footer__bottom">
         <span>{{ brandCopyright }} — MIT LICENSE</span>
-        <span>HNSW • BM25 • MCP 2.0 • WGPU</span>
+        <span>ANIME.JS 5.1 • HNSW • BM25 • MCP 2.0</span>
       </div>
     </div>
   </footer>
-
-  <!-- Scroll-revealed floating scrubber (hidden at hero top like animejs.com) -->
-  <div class="ruler-scrubber" [class.is-visible]="showScrubber" aria-label="Execution trace scrubber">
-    <div class="ruler-scrubber__labels">
-      <button *ngFor="let st of traceStages; let i = index"
-              type="button"
-              class="ruler-stage-btn"
-              [class.ruler-stage-btn--active]="activeStageIndex === i"
-              (click)="jumpToStage(i)">
-        0{{ i + 1 }} {{ st }}
-      </button>
-    </div>
-    <div class="ruler-track">
-      <span *ngFor="let t of rulerTicks"
-            class="ruler-tick"
-            [class.ruler-tick--major]="t % 12 === 0"></span>
-      <span class="ruler-cursor" [style.left.%]="scrollProgress * 100"></span>
-    </div>
-  </div>
 </div>

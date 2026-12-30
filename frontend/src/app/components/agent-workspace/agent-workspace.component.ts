@@ -1,4 +1,5 @@
 import { Component, HostListener, OnDestroy, OnInit, SecurityContext } from '@angular/core';
+import { animate, stagger } from 'animejs';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { NavigationEnd, Router } from '@angular/router';
@@ -401,6 +402,15 @@ export class AgentWorkspaceComponent implements OnInit, OnDestroy {
         if (!this.selectedAgentId && this.agents.length > 0) {
           this.selectAgent(this.agents[0].id);
         }
+        setTimeout(() => {
+          animate('.wb-card', {
+            y: [16, 0],
+            opacity: [0.01, 1],
+            duration: 420,
+            delay: stagger(55),
+            ease: 'out(4)'
+          });
+        }, 20);
       },
       error: () => {
         this.agents = [];
@@ -412,7 +422,16 @@ export class AgentWorkspaceComponent implements OnInit, OnDestroy {
     if (this.selectedAgentId === agentId) return;
     this.selectedAgentId = agentId;
     this.agentSwitchPulse = false;
-    setTimeout(() => (this.agentSwitchPulse = true), 10);
+    setTimeout(() => {
+      this.agentSwitchPulse = true;
+      animate('.wb-title, .wb-lead, .wb-trace, .wb-notice.is-spec', {
+        y: [12, 0],
+        opacity: [0.25, 1],
+        duration: 380,
+        delay: stagger(45),
+        ease: 'out(4)'
+      });
+    }, 10);
     this.resetTrace();
     this.lastExecutionStatus = 'idle';
 
