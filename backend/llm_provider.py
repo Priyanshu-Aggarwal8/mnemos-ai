@@ -1,11 +1,9 @@
-"""Zero-extra-dependency multi-provider LLM adapter for Mnemos AI.
+"""Local-first, zero-BYOK multi-provider LLM adapter for Mnemos AI.
 
-Supports:
-- `google`: Gemini via `ChatGoogleGenerativeAI` (BYOK).
-- `nvidia`: NVIDIA NIM OpenAI-compatible API (`https://integrate.api.nvidia.com/v1`).
+Supports open-source OpenAI-compatible inference servers only:
 - `embedroute`: Local EmbedRoute `/v1/chat/completions` (zero-CUDA GPU via wgpu).
-- `ollama`: Local Ollama OpenAI-compatible endpoint (`http://127.0.0.1:11434/v1`).
-- `openai_compatible`: Custom OpenAI-compatible `base_url`.
+- `ollama`: Local Ollama endpoint (`http://127.0.0.1:11434/v1`).
+- `openai_compatible`: Custom open-source endpoint (vLLM, llama.cpp, LM Studio, TGI).
 """
 from __future__ import annotations
 
@@ -31,33 +29,13 @@ from pydantic import ConfigDict, Field
 
 from config import settings
 
-ProviderId = Literal["google", "nvidia", "embedroute", "ollama", "openai_compatible"]
+ProviderId = Literal["embedroute", "ollama", "openai_compatible"]
+DEFAULT_PROVIDER = "embedroute"
+DEFAULT_MODEL = "Qwen2.5-0.5B-Instruct"
 
 SUPPORTED_PROVIDERS: dict[str, dict[str, Any]] = {
-    "google": {
-        "label": "Google Gemini (BYOK)",
-        "requires_api_key": True,
-        "default_base_url": None,
-        "suggested_models": [
-            "gemini-2.5-flash",
-            "gemini-2.0-flash",
-            "gemini-1.5-pro",
-            "gemini-1.5-flash",
-        ],
-    },
-    "nvidia": {
-        "label": "NVIDIA NIM (build.nvidia.com free dev tier)",
-        "requires_api_key": True,
-        "default_base_url": "https://integrate.api.nvidia.com/v1",
-        "suggested_models": [
-            "meta/llama-3.1-8b-instruct",
-            "meta/llama-3.3-70b-instruct",
-            "nvidia/nemotron-mini-4b-instruct",
-            "nvidia/llama-3.1-nemotron-70b-instruct",
-        ],
-    },
     "embedroute": {
-        "label": "EmbedRoute Local GPU (zero CUDA / wgpu)",
+        "label": "EmbedRoute Local GPU (Zero-CUDA / wgpu)",
         "requires_api_key": False,
         "default_base_url": None,  # Derived from settings.embedroute_url
         "suggested_models": [
@@ -65,17 +43,18 @@ SUPPORTED_PROVIDERS: dict[str, dict[str, Any]] = {
         ],
     },
     "ollama": {
-        "label": "Ollama Local (OpenAI-compatible)",
+        "label": "Ollama Local (Open Source)",
         "requires_api_key": False,
         "default_base_url": "http://127.0.0.1:11434/v1",
         "suggested_models": [
             "qwen2.5:1.5b",
             "llama3.2:1b",
             "llama3.2:3b",
+            "mistral:7b",
         ],
     },
     "openai_compatible": {
-        "label": "Custom OpenAI-Compatible Endpoint",
+        "label": "Open-Source Endpoint (vLLM / llama.cpp / LM Studio)",
         "requires_api_key": False,
         "default_base_url": None,
         "suggested_models": [
@@ -88,13 +67,11 @@ SUPPORTED_PROVIDERS: dict[str, dict[str, Any]] = {
 def resolve_provider_base_url(provider: str, override_url: str | None = None) -> str | None:
     if override_url and override_url.strip():
         return override_url.strip().rstrip("/")
-    norm = (provider or "google").lower().strip()
+    norm = (provider or DEFAULT_PROVIDER).lower().strip()
     if norm == "embedroute":
         if not settings.embedroute_url:
             return None
         return f"{settings.embedroute_url.strip().rstrip('/')}/v1"
-    if norm == "nvidia":
-        return (settings.nvidia_nim_base_url or "https://integrate.api.nvidia.com/v1").rstrip("/")
     if norm == "ollama":
         return (settings.ollama_base_url or "http://127.0.0.1:11434/v1").rstrip("/")
     return SUPPORTED_PROVIDERS.get(norm, {}).get("default_base_url")
@@ -166,7 +143,7 @@ def _parse_tool_calls(raw_calls: list[dict[str, Any]] | None) -> list[dict[str, 
 
 
 class OpenAICompatibleChatModel(BaseChatModel):
-    """Minimal LangChain BaseChatModel backed by any `/v1/chat/completions` API."""
+    """Minimal LangChain BaseChatModel backed by any local/open-source `/v1/chat/completions` API."""
 
     model_config = ConfigDict(arbitrary_types_allowed=True)
 
@@ -241,15 +218,11 @@ def build_chat_model(
     base_url: str | None = None,
     temperature: float = 0.0,
 ) -> BaseChatModel:
-    norm = (provider or "google").lower().strip()
-    if norm == "google":
-        from langchain_google_genai import ChatGoogleGenerativeAI
-        if not api_key:
-            raise ValueError("No Google API key configured for this organization.")
-        return ChatGoogleGenerativeAI(
-            model=model_name,
-            temperature=temperature,
-            api_key=api_key,
+    norm = (provider or DEFAULT_PROVIDER).lower().strip()
+    if norm not in SUPPORTED_PROVIDERS:
+        raise ValueError(
+            f"Unsupported provider '{norm}'. Mnemos AI is local-first and supports: "
+            f"{', '.join(SUPPORTED_PROVIDERS.keys())}."
         )
 
     resolved_url = resolve_provider_base_url(norm, base_url)
@@ -259,16 +232,12 @@ def build_chat_model(
             "(for example EMBEDROUTE_URL for embedroute)."
         )
 
-    meta = SUPPORTED_PROVIDERS.get(norm)
-    if meta and meta["requires_api_key"] and not api_key:
-        raise ValueError(
-            f"No API key configured for provider '{norm}'. Add one in Settings."
-        )
+    resolved_key = api_key or (settings.embedroute_api_key if norm == "embedroute" else None) or "not-required"
 
     return OpenAICompatibleChatModel(
         model_name=model_name,
         base_url=resolved_url,
-        api_key=api_key or "not-required",
+        api_key=resolved_key,
         temperature=temperature,
         timeout_seconds=settings.llm_timeout_seconds,
     )

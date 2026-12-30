@@ -1,90 +1,63 @@
 <div class="page-shell">
   <div class="page-container settings-page">
 
-    <!-- Onboarding Mode -->
-    <div *ngIf="isOnboarding && !hasOrganization" class="max-w-4xl mx-auto space-y-8">
-      <div class="flex items-center gap-4">
-        <div class="settings-step settings-step--active">1</div>
-        <div class="settings-step-line"></div>
-        <div class="settings-step">2</div>
-        <div class="settings-step-line settings-step-line--muted"></div>
-        <div class="settings-step settings-step--muted">3</div>
-      </div>
-
+    <!-- Onboarding Mode (Single step — zero API key setup required!) -->
+    <div *ngIf="isOnboarding && !hasOrganization" class="max-w-4xl mx-auto space-y-6">
       <div>
-        <span class="mono-tag"><span class="mono-dot" style="--dot-color: var(--sig-red);"></span>Onboarding</span>
+        <span class="mono-tag"><span class="mono-dot"></span>Workspace Setup</span>
         <h1 class="page-title">Welcome to {{ brandName }}</h1>
-        <p class="page-subtitle">Create a new organization workspace or join an existing team.</p>
+        <p class="page-subtitle">Create or join an organization to start running local-first GPU agents with zero API keys.</p>
       </div>
 
       <section class="wb-panel">
-        <div class="wb-panel__head">
-          <div>
-            <h2 class="wb-panel__title">Step 1: Choose Your Organization</h2>
-            <p class="wb-panel__desc">Tenant isolation scopes your agents, tools, documents, and encrypted keys.</p>
-          </div>
-        </div>
-
         <div class="grid grid-cols-1 md:grid-cols-2 gap-6 divide-y md:divide-y-0 md:divide-x divide-theme">
           <div class="pb-6 md:pb-0 md:pr-6 flex flex-col">
-            <span class="mono-tag mb-2"><span class="mono-dot" style="--dot-color: var(--sig-green);"></span>Create New</span>
+            <span class="mono-tag mb-2"><span class="mono-dot" style="--dot-color: var(--success);"></span>Create New</span>
             <p class="text-sm muted mb-4">Start a new organization as owner and generate an invite code.</p>
-            <input type="text" [(ngModel)]="newOrgName" placeholder="e.g., Acme Labs" class="input-field" />
+            <input type="text" [(ngModel)]="newOrgName" placeholder="e.g., Acme Labs…" class="input-field" />
             <button (click)="createOrganization()"
                     [disabled]="!newOrgName.trim() || isCreatingOrg"
-                    class="w-full py-2.5 px-4 btn-accent disabled:opacity-40 mt-4">
-              {{ isCreatingOrg ? 'Creating...' : 'Create Organization' }}
+                    class="w-full py-2.5 px-4 btn-accent mt-4">
+              {{ isCreatingOrg ? 'Creating…' : 'Create Organization' }}
             </button>
           </div>
 
           <div class="pt-6 md:pt-0 md:pl-6 flex flex-col">
-            <span class="mono-tag mb-2"><span class="mono-dot" style="--dot-color: var(--sig-cyan);"></span>Join Existing</span>
+            <span class="mono-tag mb-2"><span class="mono-dot"></span>Join Existing</span>
             <p class="text-sm muted mb-4">Join an existing organization with the UUID and invite code from your admin.</p>
-            <input type="text" [(ngModel)]="joinOrgId" placeholder="Workspace ID (UUID)" class="input-field font-mono text-sm" />
-            <input type="text" [(ngModel)]="joinInviteCode" placeholder="Invite code" class="input-field font-mono text-sm mt-3" />
-            <div *ngIf="joinErrorMessage" class="alert-danger text-xs font-mono p-3 rounded mt-3">
-              {{ joinErrorMessage }}
-            </div>
+            <input type="text" [(ngModel)]="joinOrgId" placeholder="Workspace ID (UUID)…" class="input-field font-mono text-sm" />
+            <input type="text" [(ngModel)]="joinInviteCode" placeholder="Invite code…" class="input-field font-mono text-sm mt-3" />
+            <div *ngIf="joinErrorMessage" class="error-box mt-3" role="alert">{{ joinErrorMessage }}</div>
             <button (click)="joinOrganization()"
                     [disabled]="!joinOrgId.trim() || !joinInviteCode.trim() || isJoiningOrg"
-                    class="w-full py-2.5 px-4 btn-accent disabled:opacity-40 mt-4">
-              {{ isJoiningOrg ? 'Joining...' : 'Join Organization' }}
+                    class="w-full py-2.5 px-4 btn-accent mt-4">
+              {{ isJoiningOrg ? 'Joining…' : 'Join Organization' }}
             </button>
           </div>
         </div>
       </section>
     </div>
 
-    <!-- Regular settings + onboarding step 2 -->
-    <div *ngIf="(isOnboarding && hasOrganization) || (!isOnboarding && hasOrganization)">
-
-      <header *ngIf="!isOnboarding" class="page-header">
+    <!-- Regular Settings -->
+    <div *ngIf="!isOnboarding && hasOrganization">
+      <header class="page-header">
         <div class="page-header__copy">
-          <span class="mono-tag"><span class="mono-dot" style="--dot-color: var(--sig-amber);"></span>05 / Platform Control</span>
+          <span class="mono-tag"><span class="mono-dot"></span>Platform Control</span>
           <h1 class="page-title">Settings</h1>
-          <p class="page-subtitle">Manage appearance, tenant organization, EmbedRoute runtime status, and encrypted BYOK API keys.</p>
+          <p class="page-subtitle">Manage appearance, tenant organization, and open-source local-first GPU inference runtimes.</p>
         </div>
         <a routerLink="/workspace" class="btn-ghost flex-shrink-0">← Back to Workspace</a>
       </header>
 
-      <div *ngIf="isOnboarding" class="max-w-3xl mx-auto flex items-center gap-4 mb-8">
-        <div class="settings-step settings-step--done">1</div>
-        <div class="settings-step-line"></div>
-        <div class="settings-step settings-step--active">2</div>
-        <div class="settings-step-line settings-step-line--muted"></div>
-        <div class="settings-step settings-step--muted">3</div>
-      </div>
-
-      <div [class]="isOnboarding ? 'max-w-3xl mx-auto space-y-6' : 'wb-grid-2 wb-grid-2--even'">
-
-        <!-- LEFT COLUMN: APPEARANCE + ACCOUNT + ORG -->
-        <div *ngIf="!isOnboarding" class="space-y-6">
+      <div class="wb-grid-2 wb-grid-2--even">
+        <!-- LEFT COLUMN -->
+        <div class="space-y-5">
           <section class="wb-panel">
             <div class="wb-panel__head">
               <div>
-                <span class="mono-tag"><span class="mono-dot" style="--dot-color: var(--sig-yellow);"></span>Appearance</span>
+                <span class="mono-tag"><span class="mono-dot"></span>Appearance</span>
                 <h2 class="wb-panel__title">Interface Theme</h2>
-                <p class="wb-panel__desc">Switch between Obsidian dark ground and Warm Stone light ground.</p>
+                <p class="wb-panel__desc">Discord-inspired layered slate dark mode and crisp ash light mode.</p>
               </div>
             </div>
 
@@ -103,11 +76,11 @@
           <section class="wb-panel">
             <div class="wb-panel__head">
               <div>
-                <span class="mono-tag"><span class="mono-dot" style="--dot-color: var(--sig-indigo);"></span>Account</span>
+                <span class="mono-tag"><span class="mono-dot"></span>Account</span>
                 <h2 class="wb-panel__title">Session &amp; Navigation</h2>
                 <p class="wb-panel__desc">Authenticated workspace shortcuts.</p>
               </div>
-              <button type="button" (click)="logout()" class="settings-logout-btn flex-shrink-0">Sign out</button>
+              <button type="button" (click)="logout()" class="btn-danger py-1.5 px-3 text-xs flex-shrink-0">Sign Out</button>
             </div>
 
             <div class="info-tile mb-4">
@@ -118,17 +91,17 @@
             <div class="settings-link-grid">
               <a routerLink="/profile" class="settings-link-card">Profile</a>
               <a routerLink="/workspace" class="settings-link-card">Workspace</a>
-              <a routerLink="/documents" class="settings-link-card">Documents</a>
-              <a routerLink="/tools/create" class="settings-link-card">Tools &amp; MCP</a>
+              <a routerLink="/mcp" class="settings-link-card">MCP Registry</a>
+              <a routerLink="/tools/create" class="settings-link-card">Python Tools</a>
               <a routerLink="/agents/create" class="settings-link-card">Agents</a>
-              <a routerLink="/landing" class="settings-link-card">Showcase</a>
+              <a routerLink="/documents" class="settings-link-card">Documents</a>
             </div>
           </section>
 
           <section class="wb-panel">
             <div class="wb-panel__head">
               <div>
-                <span class="mono-tag"><span class="mono-dot" style="--dot-color: var(--sig-cyan);"></span>Tenant</span>
+                <span class="mono-tag"><span class="mono-dot"></span>Tenant</span>
                 <h2 class="wb-panel__title">Organization</h2>
                 <p class="wb-panel__desc">Active workspace ID and rotatable invite token.</p>
               </div>
@@ -143,111 +116,90 @@
               <div class="info-tile">
                 <div class="info-tile__label">Organization ID</div>
                 <div class="info-tile__value font-mono text-xs break-all">{{ selectedOrgId }}</div>
-                <button type="button" (click)="copyOrgId()" class="px-3 py-1.5 btn-secondary mt-3">Copy ID</button>
+                <button type="button" (click)="copyOrgId()" class="px-3 py-1.5 btn-secondary mt-3 text-xs">Copy ID</button>
               </div>
 
               <div class="info-tile">
                 <div class="info-tile__label">Invite Code</div>
                 <div class="info-tile__value font-mono text-xs break-all">{{ selectedOrganizationInviteCode || '—' }}</div>
                 <div class="flex flex-wrap items-center gap-2 mt-3">
-                  <button type="button" (click)="copyInviteCode()" [disabled]="!selectedOrganizationInviteCode" class="px-3 py-1.5 btn-secondary disabled:opacity-40">Copy Code</button>
-                  <button type="button" (click)="rotateInviteCode()" [disabled]="isRotatingInvite" class="px-3 py-1.5 btn-secondary disabled:opacity-40">{{ isRotatingInvite ? 'Rotating...' : 'Rotate' }}</button>
+                  <button type="button" (click)="copyInviteCode()" [disabled]="!selectedOrganizationInviteCode" class="px-3 py-1.5 btn-secondary text-xs">Copy Code</button>
+                  <button type="button" (click)="rotateInviteCode()" [disabled]="isRotatingInvite" class="px-3 py-1.5 btn-secondary text-xs">{{ isRotatingInvite ? 'Rotating…' : 'Rotate' }}</button>
                 </div>
-              </div>
-
-              <div *ngIf="organizations.length > 1">
-                <label class="field-lbl">Switch Organization</label>
-                <select [(ngModel)]="selectedOrgId" (ngModelChange)="onOrgChange()" class="select-field">
-                  <option *ngFor="let org of organizations" [value]="org.id">{{ org.name }}</option>
-                </select>
               </div>
             </div>
           </section>
         </div>
 
-        <!-- RIGHT COLUMN: BYOK API KEYS & RUNTIME -->
-        <section class="wb-panel api-key-section space-y-5">
+        <!-- RIGHT COLUMN: OPEN-SOURCE LOCAL-FIRST RUNTIMES (NO BYOK!) -->
+        <section class="wb-panel space-y-4">
           <div class="wb-panel__head">
             <div>
-              <span class="mono-tag"><span class="mono-dot" style="--dot-color: var(--sig-green);"></span>Encryption Vault</span>
-              <h2 class="wb-panel__title">{{ isOnboarding ? 'Step 2: Add Your API Key' : 'API Keys (BYOK)' }}</h2>
-              <p class="wb-panel__desc">Encrypted with Fernet (AES-128-CBC + HMAC-SHA256) and never logged.</p>
+              <span class="mono-tag"><span class="mono-dot" style="--dot-color: var(--success);"></span>Zero-CUDA Stack</span>
+              <h2 class="wb-panel__title">Open-Source Runtimes</h2>
+              <p class="wb-panel__desc">No proprietary API keys or BYOK setup required. Agents run on local or self-hosted open-source endpoints.</p>
             </div>
+            <button type="button" (click)="refreshRuntimes()" [disabled]="loadingRuntime" class="btn-secondary py-1.5 px-3 text-xs flex-shrink-0">
+              {{ loadingRuntime ? 'Checking…' : 'Probe' }}
+            </button>
           </div>
 
-          <div *ngIf="embedrouteStatus" class="info-tile runtime-tile">
+          <div class="info-tile runtime-tile">
             <div class="flex items-center justify-between gap-2 flex-wrap">
-              <span class="info-tile__label mb-0">EmbedRoute GPU Runtime</span>
-              <span class="runtime-pill" [class.is-on]="embedrouteStatus.status === 'online'">{{ embedrouteStatus.status }}</span>
+              <span class="info-tile__label mb-0">EmbedRoute (Primary GPU Engine)</span>
+              <span class="runtime-pill" [class.is-on]="embedrouteStatus?.status === 'online'">
+                {{ embedrouteStatus?.status || 'unknown' }}
+              </span>
             </div>
-            <div *ngIf="embedrouteStatus.url" class="text-xs font-mono muted mt-1.5">{{ embedrouteStatus.url }}</div>
-            <div *ngIf="embedrouteStatus.models?.length" class="text-xs font-mono muted mt-1">
-              Models: {{ embedrouteStatus.models.join(', ') }}
+            <div class="text-xs font-mono muted mt-2">{{ embedrouteStatus?.url || 'Set EMBEDROUTE_URL in backend/.env' }}</div>
+            <div class="text-xs font-mono muted mt-1">
+              Embeddings: {{ embedrouteStatus?.embedding_model || 'bge-small-en-v1.5' }} ({{ embedrouteStatus?.dimensions || 384 }}d)
+            </div>
+            <div *ngIf="embedrouteStatus?.models?.length" class="text-xs font-mono muted mt-1">
+              Loaded: {{ embedrouteStatus.models.join(', ') }}
+            </div>
+            <div class="mt-3">
+              <a href="https://github.com/Priyanshu-Aggarwal8/EmbedRoute" target="_blank" rel="noopener" class="text-xs link-accent font-mono">
+                EmbedRoute Docs →
+              </a>
             </div>
           </div>
 
-          <div>
-            <label class="field-lbl">AI Provider</label>
-            <select [(ngModel)]="provider" class="select-field text-sm">
-              <option *ngFor="let p of keyProviders" [value]="p.id">{{ p.label }}</option>
-            </select>
-            <p class="text-xs muted mt-2 font-mono">
-              Gemini: <a href="https://ai.google.dev" target="_blank" rel="noopener" class="link-accent">ai.google.dev</a>
-              · NVIDIA NIM: <a href="https://build.nvidia.com/settings" target="_blank" rel="noopener" class="link-accent">build.nvidia.com</a>
-            </p>
+          <div class="info-tile runtime-tile">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <span class="info-tile__label mb-0">Ollama (Local Open-Source LLMs)</span>
+              <span class="runtime-pill" [class.is-on]="ollamaStatus?.status === 'online'">
+                {{ ollamaStatus?.status || 'unknown' }}
+              </span>
+            </div>
+            <div class="text-xs font-mono muted mt-2">{{ ollamaStatus?.url || 'http://127.0.0.1:11434/v1' }}</div>
+            <div *ngIf="ollamaStatus?.models?.length" class="text-xs font-mono muted mt-1">
+              Models: {{ ollamaStatus.models.join(', ') }}
+            </div>
+            <div class="mt-3">
+              <a href="https://ollama.com" target="_blank" rel="noopener" class="text-xs link-accent font-mono">
+                Install Ollama →
+              </a>
+            </div>
           </div>
 
-          <div>
-            <label class="field-lbl">API Key</label>
-            <input type="password" [(ngModel)]="rawApiKey" placeholder="Paste provider API key..." class="input-field text-sm font-mono">
-          </div>
-
-          <button (click)="addApiKey()"
-                  [disabled]="!rawApiKey.trim() || isAddingKey || !selectedOrgId"
-                  class="w-full py-2.5 px-4 btn-accent disabled:opacity-40">
-            {{ isAddingKey ? 'Encrypting...' : (isEditingSecret ? 'Update Key' : 'Encrypt & Save Key') }}
-          </button>
-
-          <div *ngIf="keySuccessMessage"
-               class="p-3 rounded text-xs font-mono"
-               [ngClass]="keyStatus === 'success' ? 'alert-success' : 'alert-danger'">
-            {{ keySuccessMessage }}
-          </div>
-
-          <div *ngIf="currentSecrets && currentSecrets.length > 0" class="pt-3 border-t border-theme">
-            <span class="mono-tag mb-3"><span class="mono-dot" style="--dot-color: var(--sig-green);"></span>Saved Keys ({{ currentSecrets.length }})</span>
-            <div class="space-y-2.5 mt-2">
-              <div *ngFor="let s of currentSecrets" class="info-tile flex items-center justify-between gap-3 flex-wrap">
-                <div class="min-w-0">
-                  <div class="font-mono text-xs font-bold uppercase text-default">{{ s.provider }}</div>
-                  <div class="text-xs font-mono muted mt-0.5">{{ s.key_preview }}</div>
-                </div>
-                <div class="flex items-center gap-2 flex-shrink-0">
-                  <button (click)="editSecret(s)" class="px-3 py-1.5 btn-secondary">Edit</button>
-                  <button (click)="deleteSecret(s.id)" class="px-3 py-1.5 btn-danger">Delete</button>
-                </div>
+          <div *ngIf="providers.length > 0" class="pt-2 space-y-2">
+            <span class="mono-tag"><span class="mono-dot"></span>Available Agent Backends</span>
+            <div *ngFor="let p of providers" class="info-tile">
+              <div class="flex items-center justify-between gap-2">
+                <div class="text-sm font-semibold">{{ p.label }}</div>
+                <span class="runtime-pill is-on">Keyless</span>
               </div>
+              <div class="text-xs font-mono muted mt-1">{{ p.base_url || 'Custom base URL per agent' }}</div>
+              <div class="text-xs font-mono muted mt-1">Models: {{ (p.suggested_models || []).join(', ') }}</div>
             </div>
           </div>
 
-          <div *ngIf="deletingSecretId" class="p-4 alert-danger rounded">
-            <div class="flex flex-wrap items-center justify-between gap-3">
-              <div class="text-xs font-mono">Delete this encrypted API key?</div>
-              <div class="flex items-center gap-2">
-                <button (click)="confirmDeleteSecret()" class="px-3 py-1.5 btn-danger">Yes, delete</button>
-                <button (click)="cancelDeleteSecret()" class="px-3 py-1.5 btn-secondary">Cancel</button>
-              </div>
-            </div>
+          <div class="pt-1 flex flex-wrap gap-2">
+            <a routerLink="/agents/create" class="btn-accent py-2 px-4">Configure Agents</a>
+            <a routerLink="/mcp" class="btn-secondary py-2 px-4">Discover MCP Servers</a>
           </div>
         </section>
-      </div>
-
-      <div *ngIf="isOnboarding && keyStatus === 'success'" class="text-center py-8">
-        <p class="muted font-mono text-xs mb-4">Your organization is ready. Redirecting to workspace...</p>
-        <div class="inline-flex items-center gap-2 px-5 py-2.5 btn-success">
-          <span class="w-2 h-2 rounded-full bg-black animate-pulse"></span>
-          Setup Complete
-        </div>
       </div>
     </div>
 

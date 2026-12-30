@@ -16,9 +16,9 @@ export class CreateAgentComponent implements OnInit {
   agentName = '';
   agentPurpose = '';
   systemPrompt = 'You are a helpful enterprise AI assistant. Use tools and documents when relevant.';
-  provider = 'google';
+  provider = 'embedroute';
   baseUrl = '';
-  modelName = 'gemini-2.5-flash';
+  modelName = 'Qwen2.5-0.5B-Instruct';
   selectedToolIds: string[] = [];
   selectedMcpServerIds: string[] = [];
   isSaving = false;
@@ -29,23 +29,14 @@ export class CreateAgentComponent implements OnInit {
   availableMcpServers: McpServer[] = [];
 
   readonly providerOptions = [
-    { id: 'google', label: 'Google Gemini (BYOK)' },
-    { id: 'nvidia', label: 'NVIDIA NIM (free dev tier)' },
-    { id: 'embedroute', label: 'EmbedRoute Local GPU (zero CUDA)' },
-    { id: 'ollama', label: 'Ollama Local' },
-    { id: 'openai_compatible', label: 'Custom OpenAI-Compatible' }
+    { id: 'embedroute', label: 'EmbedRoute Local GPU (Zero-CUDA)' },
+    { id: 'ollama', label: 'Ollama Local (Open Source)' },
+    { id: 'openai_compatible', label: 'Open-Source Endpoint (vLLM / llama.cpp / LM Studio)' }
   ];
 
   readonly modelsByProvider: Record<string, string[]> = {
-    google: ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-pro', 'gemini-1.5-flash'],
-    nvidia: [
-      'meta/llama-3.1-8b-instruct',
-      'meta/llama-3.3-70b-instruct',
-      'nvidia/nemotron-mini-4b-instruct',
-      'nvidia/llama-3.1-nemotron-70b-instruct'
-    ],
     embedroute: ['Qwen2.5-0.5B-Instruct'],
-    ollama: ['qwen2.5:1.5b', 'llama3.2:1b', 'llama3.2:3b'],
+    ollama: ['qwen2.5:1.5b', 'llama3.2:1b', 'llama3.2:3b', 'mistral:7b'],
     openai_compatible: ['default']
   };
 
@@ -119,9 +110,9 @@ export class CreateAgentComponent implements OnInit {
     this.agentName = '';
     this.agentPurpose = '';
     this.systemPrompt = 'You are a helpful enterprise AI assistant. Use tools and documents when relevant.';
-    this.provider = 'google';
+    this.provider = 'embedroute';
     this.baseUrl = '';
-    this.modelName = 'gemini-2.5-flash';
+    this.modelName = 'Qwen2.5-0.5B-Instruct';
     this.selectedToolIds = [];
     this.selectedMcpServerIds = [];
   }
@@ -132,7 +123,7 @@ export class CreateAgentComponent implements OnInit {
     this.agentName = agent.name;
     this.agentPurpose = agent.purpose;
     this.systemPrompt = agent.system_prompt;
-    this.provider = agent.provider || 'google';
+    this.provider = agent.provider || 'embedroute';
     this.baseUrl = agent.base_url || '';
     this.modelName = agent.model_name;
     this.selectedToolIds = [...(agent.tool_ids || [])];

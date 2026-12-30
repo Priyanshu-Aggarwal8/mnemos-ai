@@ -38,7 +38,7 @@ interface PipelineStep {
   state: 'idle' | 'active' | 'complete' | 'error';
 }
 
-const AGENT_SPECTRUM = ['#26F2D5', '#8DFF55', '#FFA828', '#7C85FF', '#FFD66A', '#FF4B4B'];
+const AGENT_SPECTRUM = ['#5865F2', '#4752C4', '#5865F2', '#23A55A'];
 const LAYOUT_STORAGE_KEY = 'workspace_panel_layout_v1';
 const COLLAPSED_STRIP_WIDTH = 28;
 const LEFT_MIN = 200;
@@ -59,7 +59,6 @@ export class AgentWorkspaceComponent implements OnInit, OnDestroy {
   selectedAgentId: string = '';
   sessionId: string = '';
   orgId: string | null = null;
-  hasActiveKey: boolean = false;
   documents: any[] = [];
   customTools: CustomTool[] = [];
   agents: AgentDefinition[] = [];
@@ -130,7 +129,7 @@ export class AgentWorkspaceComponent implements OnInit, OnDestroy {
   }
 
   get canChat(): boolean {
-    return !!this.sessionId.trim() && !!this.selectedAgentId && !!this.orgId && this.hasActiveKey;
+    return !!this.sessionId.trim() && !!this.selectedAgentId && !!this.orgId;
   }
 
   get selectedAgent(): AgentDefinition | undefined {
@@ -154,7 +153,7 @@ export class AgentWorkspaceComponent implements OnInit, OnDestroy {
   }
 
   get selectedAgentAccent(): string {
-    return this.selectedAgent ? this.getAgentAccent(this.selectedAgent) : '#26F2D5';
+    return this.selectedAgent ? this.getAgentAccent(this.selectedAgent) : '#5865F2';
   }
 
   get selectedAgentMcpCount(): number {
@@ -222,15 +221,6 @@ export class AgentWorkspaceComponent implements OnInit, OnDestroy {
         }
 
         if (orgId) {
-          this.api.getSecrets(orgId).subscribe({
-            next: (secrets: any[]) => {
-              this.hasActiveKey = Array.isArray(secrets) && secrets.length > 0;
-            },
-            error: () => {
-              this.hasActiveKey = false;
-            }
-          });
-
           this.api.getDocuments(orgId).subscribe({
             next: (docs: any[]) => {
               this.documents = docs || [];
@@ -252,8 +242,6 @@ export class AgentWorkspaceComponent implements OnInit, OnDestroy {
           });
 
           this.loadAgents();
-        } else {
-          this.hasActiveKey = false;
         }
       }
     });
@@ -479,10 +467,10 @@ export class AgentWorkspaceComponent implements OnInit, OnDestroy {
 
   async submitPrompt() {
     if (!this.canChat || !this.prompt.trim()) {
-      if (!this.hasActiveKey) {
+      if (!this.orgId) {
         this.chatHistory.push({
           role: 'system',
-          content: 'No active API key for this organization. Add one in Settings.'
+          content: 'Assign an organization in Settings before chatting.'
         });
       } else if (!this.selectedAgentId) {
         this.chatHistory.push({

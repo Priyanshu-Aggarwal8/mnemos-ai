@@ -64,7 +64,7 @@
             <li *ngIf="customTools.length === 0" class="wb-empty">No custom tools</li>
             <li *ngFor="let t of customTools" class="wb-row">
               <span class="wb-it truncate" [class.is-cur]="isToolBoundToSelectedAgent(t.id)">
-                <span class="wb-pip" [style.background]="t.runtime === 'gpu_worker' ? '#8DFF55' : '#B7FF54'"></span>
+                <span class="wb-pip" [style.background]="t.runtime === 'gpu_worker' ? '#23A55A' : '#5865F2'"></span>
                 {{ t.name }}
               </span>
               <span *ngIf="t.runtime === 'gpu_worker'" class="wb-gpu-tag">GPU</span>
@@ -78,8 +78,8 @@
     <div class="wb-foot">
       <div class="wb-foot__lbl">Runtime</div>
       <div class="wb-foot__box">
-        <span class="wb-beacon" [class.is-ok]="hasActiveKey && selectedAgentId"></span>
-        <span>{{ hasActiveKey && selectedAgentId ? 'READY · HNSW+BM25' : (!orgId ? 'ORG REQUIRED' : (!hasActiveKey ? 'BYOK KEY MISSING' : 'SELECT AGENT')) }}</span>
+        <span class="wb-beacon" [class.is-ok]="!!orgId && !!selectedAgentId"></span>
+        <span>{{ orgId && selectedAgentId ? 'READY · HNSW+BM25' : (!orgId ? 'ORG REQUIRED' : 'SELECT AGENT') }}</span>
       </div>
     </div>
   </aside>
@@ -106,7 +106,7 @@
               (click)="selectAgent(a.id)">
         <div class="wb-card__top">
           <span class="wb-card__name">{{ a.name }}</span>
-          <span class="wb-card__prov">{{ a.provider || 'google' }}</span>
+          <span class="wb-card__prov">{{ a.provider || 'embedroute' }}</span>
         </div>
 
         <div class="wb-card__model">{{ a.model_name }}</div>
@@ -171,7 +171,7 @@
         <div *ngIf="selectedAgent" class="wb-notice is-spec">
           <span class="wb-notice__tag">AGENT SPEC</span>
           <p>
-            Provider <code>{{ selectedAgent.provider || 'google' }}</code> · Model <code>{{ selectedAgent.model_name }}</code>
+            Provider <code>{{ selectedAgent.provider || 'embedroute' }}</code> · Model <code>{{ selectedAgent.model_name }}</code>
             · RAG <code>{{ documents.length }} PDF(s)</code>
             · MCP <code>{{ selectedAgentMcpCount }} server(s)</code>.
             <ng-container *ngIf="selectedAgentBoundToolNames.length > 0">

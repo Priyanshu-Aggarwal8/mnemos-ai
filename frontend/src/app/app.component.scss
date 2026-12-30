@@ -7,12 +7,47 @@
 .app-header {
   position: relative;
   height: 4.5rem;
-  background: var(--bg-main);
-  box-shadow: 0 1px 0 0 var(--card-contrast);
+  background: var(--ground-deep);
+  border-bottom: 1px solid var(--card-contrast);
 
-  &--transparent {
-    background: var(--bg-main);
-    box-shadow: none;
+  &--landing {
+    background: #1E1F22;
+    border-bottom-color: #2B2D31;
+    color: #F2F3F5;
+
+    .app-header__nav {
+      color: #949BA4;
+
+      &:hover,
+      &.is-active {
+        color: #FFFFFF;
+      }
+
+      &.is-active::after {
+        background: #5865F2;
+      }
+    }
+
+    .app-header__icon-btn {
+      color: #B5BAC1;
+
+      &:hover {
+        color: #FFFFFF;
+        background: #2B2D31;
+      }
+    }
+
+    .app-header__version {
+      color: #949BA4;
+    }
+
+    ::ng-deep .brand-mark__heavy {
+      color: #FFFFFF;
+    }
+
+    ::ng-deep .brand-mark__light {
+      color: #B5BAC1;
+    }
   }
 }
 
@@ -100,7 +135,7 @@
     right: 0.75rem;
     bottom: 0;
     height: 2px;
-    background: var(--text-primary);
+    background: var(--brand);
   }
 }
 

@@ -20,13 +20,7 @@ router = APIRouter(prefix="/governance", tags=["Governance"])
 @router.get("/providers")
 async def list_providers(
     current_user: models.User = Depends(require_organization),
-    db: AsyncSession = Depends(get_db),
 ):
-    stmt = select(models.OrganizationSecret.provider).where(
-        models.OrganizationSecret.org_id == current_user.org_id
-    )
-    configured = {row[0].lower() for row in (await db.execute(stmt)).all()}
-
     embedroute_status = "disabled"
     embedroute_models: list[str] = []
     if settings.embedroute_url:
@@ -43,16 +37,34 @@ async def list_providers(
         except httpx.HTTPError:
             embedroute_status = "offline"
 
+    ollama_status = "disabled"
+    ollama_models: list[str] = []
+    if settings.ollama_base_url:
+        try:
+            url = f"{settings.ollama_base_url.rstrip('/')}/models"
+            async with httpx.AsyncClient(timeout=1.5) as client:
+                resp = await client.get(url)
+                if resp.status_code == 200:
+                    ollama_status = "online"
+                    data = resp.json().get("data", [])
+                    ollama_models = [m.get("id") for m in data if isinstance(m, dict) and m.get("id")]
+                else:
+                    ollama_status = f"http_{resp.status_code}"
+        except httpx.HTTPError:
+            ollama_status = "offline"
+
     providers = []
     for pid, meta in SUPPORTED_PROVIDERS.items():
         providers.append(
             {
                 "id": pid,
                 "label": meta["label"],
-                "requires_api_key": meta["requires_api_key"],
-                "has_api_key": pid in configured,
+                "requires_api_key": False,
                 "base_url": resolve_provider_base_url(pid),
-                "suggested_models": meta["suggested_models"],
+                "suggested_models": (
+                    embedroute_models if pid == "embedroute" and embedroute_models
+                    else (ollama_models if pid == "ollama" and ollama_models else meta["suggested_models"])
+                ),
             }
         )
 
@@ -62,8 +74,15 @@ async def list_providers(
             "url": settings.embedroute_url,
             "status": embedroute_status,
             "models": embedroute_models,
+            "embedding_model": settings.embedroute_model,
+            "dimensions": settings.embedroute_dimensions,
             "rerank_enabled": settings.embedroute_rerank_enabled,
             "routing_enabled": settings.embedroute_routing_enabled,
+        },
+        "ollama": {
+            "url": settings.ollama_base_url,
+            "status": ollama_status,
+            "models": ollama_models,
         },
         "user_role": current_user.role or "owner",
     }
@@ -115,7 +134,7 @@ async def get_usage_summary(
     completed = 0
     failed = 0
     for r in rows:
-        prov = r.provider or "google"
+        prov = r.provider or "embedroute"
         bucket = by_provider.setdefault(prov, {"runs": 0, "prompt_chars": 0, "completion_chars": 0})
         bucket["runs"] += 1
         bucket["prompt_chars"] += int(r.prompt_chars or 0)

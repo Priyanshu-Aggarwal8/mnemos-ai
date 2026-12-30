@@ -25,10 +25,11 @@ export class AppComponent implements OnInit, OnDestroy {
   private router = inject(Router);
   private theme = inject(ThemeService);
   private themeSub: Subscription | null = null;
-  hasOrgKey: boolean = false;
+  embedrouteOnline: boolean = false;
+  embedrouteStatusLabel: string = 'Checking runtime…';
   private orgIdSub: Subscription | null = null;
-  showKeyDropdown: boolean = false;
-  secretSummary: any[] | null = null;
+  showRuntimeDropdown: boolean = false;
+  embedrouteInfo: any = null;
   showProfileDropdown: boolean = false;
   mobileMenuOpen: boolean = false;
   darkMode: boolean = false;
@@ -71,16 +72,24 @@ export class AppComponent implements OnInit, OnDestroy {
   constructor() {
     this.orgIdSub = this.auth.orgId$.subscribe(orgId => {
       if (orgId) {
-        this.api.getSecrets(orgId).subscribe({
-          next: (s: any[]) => {
-            this.secretSummary = s || [];
-            this.hasOrgKey = Array.isArray(s) && s.length > 0;
+        this.api.getProviders().subscribe({
+          next: (res: any) => {
+            this.embedrouteInfo = res?.embedroute || null;
+            this.embedrouteOnline = this.embedrouteInfo?.status === 'online';
+            this.embedrouteStatusLabel = this.embedrouteOnline
+              ? `EmbedRoute online (${this.embedrouteInfo?.embedding_model || '384d'})`
+              : `EmbedRoute ${this.embedrouteInfo?.status || 'offline'}`;
           },
-          error: () => { this.secretSummary = null; this.hasOrgKey = false; }
+          error: () => {
+            this.embedrouteInfo = null;
+            this.embedrouteOnline = false;
+            this.embedrouteStatusLabel = 'Local runtime unreachable';
+          }
         });
       } else {
-        this.secretSummary = null;
-        this.hasOrgKey = false;
+        this.embedrouteInfo = null;
+        this.embedrouteOnline = false;
+        this.embedrouteStatusLabel = 'No organization selected';
       }
     });
   }

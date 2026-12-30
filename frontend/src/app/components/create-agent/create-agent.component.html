@@ -85,7 +85,7 @@
           <div>
             <label class="field-lbl">Bound MCP Servers ({{ selectedMcpServerIds.length }})</label>
             <div *ngIf="availableMcpServers.length === 0" class="info-tile text-xs muted font-mono">
-              No MCP servers yet. <a routerLink="/tools/create" class="link-accent">Register one</a>.
+              No MCP servers yet. <a routerLink="/mcp" class="link-accent">Discover MCP servers</a>.
             </div>
             <div *ngIf="availableMcpServers.length > 0" class="tool-picker space-y-2">
               <label *ngFor="let server of availableMcpServers"
@@ -137,7 +137,7 @@
                 <div class="info-tile__value">{{ agent.name }}</div>
                 <div class="info-tile__meta">{{ agent.purpose }}</div>
                 <div class="flex flex-wrap gap-1.5 mt-2">
-                  <span class="agent-chip">{{ agent.provider || 'google' }}</span>
+                  <span class="agent-chip">{{ agent.provider || 'embedroute' }}</span>
                   <span class="agent-chip">{{ agent.model_name }}</span>
                   <span class="agent-chip">Tools: {{ boundToolNames(agent) }}</span>
                 </div>

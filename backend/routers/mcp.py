@@ -2,7 +2,8 @@ import asyncio
 import json
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException
+import httpx
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -61,6 +62,79 @@ def _make_client_for_server(server: models.McpServer):
         allow_stdio=settings.allow_mcp_stdio,
         allow_private_urls=settings.allow_mcp_private_urls,
     )
+
+
+MCP_REGISTRY_URL = "https://registry.modelcontextprotocol.io/v0.1/servers"
+
+
+@router.get("/registry")
+async def discover_mcp_registry(
+    search: str = Query(default="", max_length=120),
+    limit: int = Query(default=24, ge=1, le=50),
+    cursor: str = Query(default="", max_length=200),
+    current_user: models.User = Depends(require_organization),
+):
+    """Query the official MCP Registry for public streamable-http servers."""
+    params: dict[str, str | int] = {"limit": limit}
+    trimmed = search.strip()
+    if len(trimmed) >= 3:
+        params["search"] = trimmed
+    if cursor.strip():
+        params["cursor"] = cursor.strip()
+
+    try:
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            resp = await client.get(MCP_REGISTRY_URL, params=params)
+            resp.raise_for_status()
+            payload = resp.json()
+    except httpx.HTTPError as exc:
+        raise HTTPException(
+            status_code=502,
+            detail=f"Could not reach the official MCP Registry: {exc}",
+        )
+
+    raw_items = payload.get("servers") or []
+    discovered = []
+    seen_urls: set[str] = set()
+    for item in raw_items:
+        srv = item.get("server") or {}
+        remotes = srv.get("remotes") or []
+        http_remote = next(
+            (
+                r for r in remotes
+                if isinstance(r, dict)
+                and str(r.get("type", "")).lower() in ("streamable-http", "sse", "http")
+                and r.get("url")
+            ),
+            None,
+        )
+        if not http_remote:
+            continue
+        url = str(http_remote["url"]).strip()
+        if url in seen_urls:
+            continue
+        seen_urls.add(url)
+        meta = (item.get("_meta") or {}).get("io.modelcontextprotocol.registry/official") or {}
+        discovered.append(
+            {
+                "name": srv.get("name", ""),
+                "title": srv.get("title") or srv.get("name", "MCP Server"),
+                "description": srv.get("description") or "",
+                "version": srv.get("version") or "latest",
+                "endpoint_url": url,
+                "transport": str(http_remote.get("type") or "streamable-http"),
+                "website_url": srv.get("websiteUrl") or "",
+                "status": meta.get("status") or "active",
+                "is_latest": bool(meta.get("isLatest", True)),
+            }
+        )
+
+    metadata = payload.get("metadata") or {}
+    return {
+        "servers": discovered,
+        "next_cursor": metadata.get("nextCursor") or None,
+        "source": MCP_REGISTRY_URL,
+    }
 
 
 @router.get("/servers", response_model=list[schemas.McpServerResponse])

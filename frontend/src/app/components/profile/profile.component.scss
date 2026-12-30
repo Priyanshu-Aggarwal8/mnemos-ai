@@ -50,8 +50,9 @@
   padding: 0.18rem 0.45rem;
   border-radius: var(--br-xs);
   border: 1px solid rgba(124, 133, 255, 0.4);
-  color: var(--sig-indigo);
-  background: var(--purple-soft);
+  color: var(--brand);
+  border: 1px solid var(--brand-border);
+  background: var(--brand-soft);
 }
 
 .profile-links {

@@ -97,14 +97,21 @@ class MultiProviderTests(unittest.TestCase):
             import llm_provider
             return importlib.reload(llm_provider)
 
-    def test_nvidia_nim_provider_resolution_and_key_requirement(self) -> None:
+    def test_proprietary_byok_providers_rejected(self) -> None:
+        lp = self._load_llm_module()
+        with self.assertRaises(ValueError):
+            lp.build_chat_model(provider="google", model_name="gemini-2.5-flash", api_key="fake")
+        with self.assertRaises(ValueError):
+            lp.build_chat_model(provider="nvidia", model_name="meta/llama-3.1-8b-instruct", api_key="fake")
+
+    def test_ollama_provider_resolution_is_keyless(self) -> None:
         lp = self._load_llm_module()
         self.assertEqual(
-            lp.resolve_provider_base_url("nvidia"),
-            "https://integrate.api.nvidia.com/v1",
+            lp.resolve_provider_base_url("ollama"),
+            "http://127.0.0.1:11434/v1",
         )
-        with self.assertRaises(ValueError):
-            lp.build_chat_model(provider="nvidia", model_name="meta/llama-3.1-8b-instruct", api_key=None)
+        model = lp.build_chat_model(provider="ollama", model_name="qwen2.5:1.5b")
+        self.assertEqual(model.model_name, "qwen2.5:1.5b")
 
     def test_embedroute_chat_model_invoke_and_tool_binding(self) -> None:
         lp = self._load_llm_module()

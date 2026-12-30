@@ -59,8 +59,8 @@ async def create_agent_definition(
         name=agent.name.strip(),
         purpose=agent.purpose.strip(),
         system_prompt=agent.system_prompt.strip(),
-        provider=(agent.provider or "google").lower().strip(),
-        model_name=agent.model_name.strip() or "gemini-2.5-flash",
+        provider=(agent.provider or "embedroute").lower().strip(),
+        model_name=agent.model_name.strip() or "Qwen2.5-0.5B-Instruct",
         base_url=agent.base_url.strip() if agent.base_url else None,
     )
     db.add(db_agent)
@@ -279,8 +279,8 @@ async def update_agent_definition(
     agent.name = agent_data.name.strip()
     agent.purpose = agent_data.purpose.strip()
     agent.system_prompt = agent_data.system_prompt.strip()
-    agent.provider = (agent_data.provider or "google").lower().strip()
-    agent.model_name = agent_data.model_name.strip() or "gemini-2.5-flash"
+    agent.provider = (agent_data.provider or "embedroute").lower().strip()
+    agent.model_name = agent_data.model_name.strip() or "Qwen2.5-0.5B-Instruct"
     agent.base_url = agent_data.base_url.strip() if agent_data.base_url else None
 
     await sync_agent_tool_bindings(

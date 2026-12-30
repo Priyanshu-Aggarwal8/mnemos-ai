@@ -13,7 +13,7 @@ from langchain_core.tools import tool, StructuredTool
 from auth_utils import decrypt_api_key
 from config import settings
 from embedding_client import embed_query, rerank_documents, route_prompt
-from llm_provider import build_chat_model
+from llm_provider import DEFAULT_MODEL, DEFAULT_PROVIDER, build_chat_model
 from mcp_client import McpClientError, build_mcp_client
 from tool_sandbox import execute_tool_safely
 from tool_approval import request_tool_approval
@@ -30,9 +30,9 @@ def _load_agent_config(org_id: str, agent_id: str | None) -> tuple[str, str, str
         "You are a helpful enterprise AI assistant. Use available tools and "
         "company documents to answer questions accurately and concisely."
     )
-    default_model = "gemini-2.5-flash"
+    default_model = DEFAULT_MODEL
     default_purpose = "General assistant"
-    default_provider = "google"
+    default_provider = DEFAULT_PROVIDER
 
     if not agent_id:
         return default_system, default_model, default_purpose, default_provider, None

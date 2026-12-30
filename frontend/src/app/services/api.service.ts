@@ -49,11 +49,16 @@ export interface BoundAgentSummary {
   name: string;
 }
 
-export interface Secret {
-  id: string;
-  provider: string;
-  key_preview: string;
-  created_at?: string;
+export interface McpRegistryServer {
+  name: string;
+  title: string;
+  description: string;
+  version: string;
+  endpoint_url: string;
+  transport: string;
+  website_url?: string;
+  status: string;
+  is_latest: boolean;
 }
 
 export interface AgentDefinition {
@@ -134,33 +139,6 @@ export class ApiService {
       `${this.baseUrl}/organizations/${orgId}/invite-code/rotate`,
       {}
     );
-  }
-
-  // Secret Management
-  getSecrets(orgId?: string): Observable<Secret[]> {
-    const id = orgId || this.getOrgId();
-    return this.http.get<Secret[]>(`${this.baseUrl}/organizations/${id}/secrets`);
-  }
-
-  addSecret(orgId: string, provider: string, secretKey: string): Observable<any> {
-    const id = orgId || this.getOrgId();
-    return this.http.post(`${this.baseUrl}/organizations/${id}/secrets`, {
-      provider,
-      raw_api_key: secretKey
-    });
-  }
-
-  updateSecret(orgId: string, secretId: string, provider: string, secretKey: string): Observable<any> {
-    const id = orgId || this.getOrgId();
-    return this.http.put(`${this.baseUrl}/organizations/${id}/secrets/${secretId}`, {
-      provider,
-      raw_api_key: secretKey
-    });
-  }
-
-  deleteSecret(orgId: string, secretId: string): Observable<any> {
-    const id = orgId || this.getOrgId();
-    return this.http.delete(`${this.baseUrl}/organizations/${id}/secrets/${secretId}`);
   }
 
   // Custom Tool Management
@@ -255,7 +233,7 @@ export class ApiService {
     modelName: string,
     toolIds: string[] = [],
     mcpServerIds: string[] = [],
-    provider: string = 'google',
+    provider: string = 'embedroute',
     baseUrl?: string
   ): Observable<AgentDefinition> {
     return this.http.post<AgentDefinition>(`${this.baseUrl}/agents`, {
@@ -278,7 +256,7 @@ export class ApiService {
     modelName: string,
     toolIds: string[] = [],
     mcpServerIds: string[] = [],
-    provider: string = 'google',
+    provider: string = 'embedroute',
     baseUrl?: string
   ): Observable<AgentDefinition> {
     return this.http.put<AgentDefinition>(`${this.baseUrl}/agents/${agentId}`, {
@@ -310,7 +288,17 @@ export class ApiService {
     return this.http.get<any>(`${this.baseUrl}/health`);
   }
 
-  // MCP Servers
+  // MCP Servers & Official Registry Discovery
+  getMcpRegistry(search: string = '', limit: number = 24, cursor: string = ''): Observable<{ servers: McpRegistryServer[]; next_cursor: string | null; source: string }> {
+    const params = new URLSearchParams();
+    if (search.trim()) params.set('search', search.trim());
+    params.set('limit', String(limit));
+    if (cursor.trim()) params.set('cursor', cursor.trim());
+    return this.http.get<{ servers: McpRegistryServer[]; next_cursor: string | null; source: string }>(
+      `${this.baseUrl}/mcp/registry?${params.toString()}`
+    );
+  }
+
   getMcpServers(): Observable<McpServer[]> {
     return this.http.get<McpServer[]>(`${this.baseUrl}/mcp/servers`);
   }

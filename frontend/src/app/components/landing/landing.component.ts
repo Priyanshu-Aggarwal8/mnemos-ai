@@ -55,35 +55,35 @@ export class LandingComponent implements AfterViewInit, OnDestroy {
       id: 'hero',
       num: '01',
       label: 'CORE',
-      accent: '#FF4B4B',
+      accent: '#5865F2',
       snippet: `mnemos.boot({ runtime: "embedroute", cuda: false })`
     },
     {
       id: 'rag',
       num: '02',
       label: 'HYBRID RAG',
-      accent: '#26F2D5',
+      accent: '#7983F5',
       snippet: `fused = reciprocal_rank_fusion(hnsw, bm25, k=60)`
     },
     {
       id: 'mcp',
       num: '03',
       label: 'MCP & SANDBOX',
-      accent: '#7C85FF',
+      accent: '#949CF7',
       snippet: `info, tools = HttpMcpClient(url).discover_tools()`
     },
     {
       id: 'gpu',
       num: '04',
       label: 'EMBEDROUTE GPU',
-      accent: '#8DFF55',
+      accent: '#23A55A',
       snippet: `POST /v1/embeddings  # 384d Vulkan/DX12/Metal`
     },
     {
       id: 'deploy',
       num: '05',
       label: 'DEPLOY',
-      accent: '#FFA828',
+      accent: '#5865F2',
       snippet: `docker compose --profile embedroute up -d`
     }
   ];
@@ -94,8 +94,8 @@ export class LandingComponent implements AfterViewInit, OnDestroy {
     {
       id: 'embedroute',
       label: 'EmbedRoute',
-      color: '#8DFF55',
-      share: 24,
+      color: '#5865F2',
+      share: 26,
       role: 'Zero-CUDA GPU Engine',
       detail: 'Rust + wgpu binary running 384d embeddings, reranking, and sub-millisecond routing across Vulkan, DX12, and Metal.',
       metric: '384d / 0 CUDA'
@@ -103,7 +103,7 @@ export class LandingComponent implements AfterViewInit, OnDestroy {
     {
       id: 'postgres',
       label: 'pgvector + FTS',
-      color: '#26F2D5',
+      color: '#4752C4',
       share: 22,
       role: 'Hybrid Vector Store',
       detail: 'PostgreSQL 16 combining HNSW cosine indexes, GIN full-text BM25, LangGraph checkpoints, audit logs, and approvals.',
@@ -112,7 +112,7 @@ export class LandingComponent implements AfterViewInit, OnDestroy {
     {
       id: 'workers',
       label: 'Celery GPU',
-      color: '#B7FF54',
+      color: '#23A55A',
       share: 16,
       role: 'Queue Orchestration',
       detail: 'Dedicated celery and gpu queues protect local VRAM (concurrency=1) while streaming step events over Redis.',
@@ -120,29 +120,29 @@ export class LandingComponent implements AfterViewInit, OnDestroy {
     },
     {
       id: 'mcp',
-      label: 'MCP Mesh',
-      color: '#7C85FF',
+      label: 'MCP Registry',
+      color: '#7983F5',
       share: 14,
-      role: 'External Tool Protocol',
-      detail: 'Streamable HTTP JSON-RPC 2.0 client with SSE parsing, SSRF metadata blocking, and encrypted auth headers.',
+      role: 'Open Tool Protocol',
+      detail: 'Discover public servers from registry.modelcontextprotocol.io or connect self-hosted Streamable HTTP MCP endpoints.',
       metric: 'JSON-RPC 2.0'
     },
     {
-      id: 'nim',
-      label: 'NIM / Gemini',
-      color: '#FFD66A',
-      share: 14,
-      role: 'Model Router',
-      detail: 'Per-agent switching across NVIDIA NIM free prototyping endpoints, Gemini BYOK, Ollama, and EmbedRoute chat.',
-      metric: '5 providers'
+      id: 'ollama',
+      label: 'Ollama / vLLM',
+      color: '#5C5E66',
+      share: 12,
+      role: 'Open-Source LLMs',
+      detail: 'Zero-key inference via local EmbedRoute chat, Ollama, llama.cpp, LM Studio, or any OpenAI-compatible open-source server.',
+      metric: 'No BYOK'
     },
     {
       id: 'hitl',
       label: 'HITL & RBAC',
-      color: '#FF4B4B',
+      color: '#313338',
       share: 10,
       role: 'Security Boundary',
-      detail: 'Single-use Redis WebSocket tickets, rotatable invite codes, Fernet BYOK vault, and org-scoped tool approvals.',
+      detail: 'Single-use Redis WebSocket tickets, rotatable invite codes, AST sandbox checks, and org-scoped tool approvals.',
       metric: 'tenant-isolated'
     }
   ];
@@ -250,10 +250,10 @@ export class LandingComponent implements AfterViewInit, OnDestroy {
         .add('.ch-mcp', { opacity: [0, 1], y: [60, 0], duration: 1100 }, 3150)
         .add('.ch-mcp', { opacity: [1, 0], y: [0, -60], duration: 850 }, 4800)
 
-        // --- 03 MCP -> 04 EMBEDROUTE GPU (Warm Stone #dfd9d4 flip!) (5000..7500ms) ---
+        // --- 03 MCP -> 04 EMBEDROUTE GPU (Crisp Light Slate #F2F3F5 flip!) (5000..7500ms) ---
         .add('.stage-pin', {
-          backgroundColor: ['#151514', '#dfd9d4'],
-          color: ['#F6F4F2', '#2C2825'],
+          backgroundColor: ['#1E1F22', '#F2F3F5'],
+          color: ['#F2F3F5', '#060607'],
           duration: 1400
         }, 4850)
         .add('.morph-core', {
@@ -270,8 +270,8 @@ export class LandingComponent implements AfterViewInit, OnDestroy {
 
         // --- 04 GPU -> 05 DEPLOY (Snap rings back together at center!) (7500..10000ms) ---
         .add('.stage-pin', {
-          backgroundColor: ['#dfd9d4', '#151514'],
-          color: ['#2C2825', '#F6F4F2'],
+          backgroundColor: ['#F2F3F5', '#1E1F22'],
+          color: ['#060607', '#F2F3F5'],
           duration: 1300
         }, 7350)
         .add('.morph-core', {
@@ -304,7 +304,7 @@ export class LandingComponent implements AfterViewInit, OnDestroy {
 
     const cx = size / 2;
     const cy = size / 2;
-    const ringColors = ['#00FFAA', '#FFE22A', '#4D9CFF', '#8DFF55', '#26F2D5', '#FF7D36'];
+    const ringColors = ['#5865F2', '#7983F5', '#4752C4', '#949BA4', '#5865F2', '#23A55A'];
 
     const draw = (now: number) => {
       const t = now * 0.001;

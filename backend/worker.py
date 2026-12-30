@@ -8,9 +8,8 @@ import redis
 from celery import Celery
 
 import agent_core
-from auth_utils import decrypt_api_key
 from config import settings
-from llm_provider import SUPPORTED_PROVIDERS
+from llm_provider import DEFAULT_MODEL, DEFAULT_PROVIDER
 from tool_sandbox import execute_tool_safely
 
 logger = logging.getLogger(__name__)
@@ -74,8 +73,8 @@ def execute_agent(prompt: str, org_id: str, session_id: str, agent_id: str | Non
     task_id = execute_agent.request.id
     channel_name = f"channel_{task_id}"
     started_at = time.perf_counter()
-    provider = "google"
-    model_name = "gemini-2.5-flash"
+    provider = DEFAULT_PROVIDER
+    model_name = DEFAULT_MODEL
 
     try:
         with psycopg.connect(sync_db_url) as conn:
@@ -87,42 +86,13 @@ def execute_agent(prompt: str, org_id: str, session_id: str, agent_id: str | Non
                     )
                     agent_row = cur.fetchone()
                     if agent_row:
-                        provider = (agent_row[0] or "google").lower().strip()
+                        provider = (agent_row[0] or DEFAULT_PROVIDER).lower().strip()
                         model_name = agent_row[1] or model_name
-
-                cur.execute(
-                    "SELECT encrypted_key FROM organization_secrets WHERE org_id = %s AND provider = %s",
-                    (org_id, provider),
-                )
-                secret_record = cur.fetchone()
-
-        provider_meta = SUPPORTED_PROVIDERS.get(provider, {})
-        decrypted_api_key: str | None = None
-        if secret_record:
-            decrypted_api_key = decrypt_api_key(secret_record[0])
-        elif provider_meta.get("requires_api_key", True):
-            error_msg = (
-                f"No '{provider}' API key configured for this organization. "
-                "Add one in Settings or switch the agent to a local provider (EmbedRoute/Ollama)."
-            )
-            redis_client.publish(channel_name, json.dumps({"status": "failed", "error": error_msg}))
-            _record_usage(
-                org_id=org_id,
-                agent_id=agent_id,
-                task_id=task_id,
-                provider=provider,
-                model_name=model_name,
-                latency_ms=(time.perf_counter() - started_at) * 1000,
-                prompt_chars=len(prompt or ""),
-                completion_chars=0,
-                status="failed",
-            )
-            return {"status": "failed", "error": error_msg}
 
         final_answer = agent_core.run_agent_workflow(
             prompt,
             task_id,
-            decrypted_api_key,
+            None,
             session_id,
             org_id,
             agent_id=agent_id,

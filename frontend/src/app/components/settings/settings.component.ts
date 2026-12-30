@@ -2,7 +2,7 @@ import { Component, OnInit, OnDestroy, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { ApiService, Organization, Secret } from '../../services/api.service';
+import { ApiService, Organization } from '../../services/api.service';
 import { ToastService } from '../../services/toast.service';
 import { AuthService } from '../../services/auth.service';
 import { ThemeMode, ThemeService } from '../../services/theme.service';
@@ -25,8 +25,8 @@ interface ThemeOption {
 export class SettingsComponent implements OnInit, OnDestroy {
   readonly brandName = BRAND_NAME;
   readonly themeOptions: ThemeOption[] = [
-    { id: 'light', label: 'Light', description: 'Bright backgrounds with dark text' },
-    { id: 'dark', label: 'Dark', description: 'Dimmed surfaces for low-light use' },
+    { id: 'light', label: 'Light', description: 'Crisp white & ash neutral theme' },
+    { id: 'dark', label: 'Dark', description: 'Layered slate dark theme' },
     { id: 'system', label: 'System', description: 'Match your device appearance' }
   ];
 
@@ -44,23 +44,12 @@ export class SettingsComponent implements OnInit, OnDestroy {
   isRotatingInvite = false;
 
   selectedOrgId = '';
-  provider = 'google';
-  readonly keyProviders = [
-    { id: 'google', label: 'Google Gemini API (BYOK)' },
-    { id: 'nvidia', label: 'NVIDIA NIM API (build.nvidia.com free dev tier)' },
-    { id: 'openai_compatible', label: 'OpenAI-Compatible Endpoint Key' }
-  ];
   embedrouteStatus: any = null;
-  rawApiKey = '';
-  isAddingKey = false;
-  keySuccessMessage = '';
-  keyStatus: 'success' | 'error' | null = null;
-  currentSecrets: Secret[] = [];
-  isEditingSecret = false;
-  editingSecretId: string | null = null;
-  deletingSecretId: string | null = null;
+  ollamaStatus: any = null;
+  providers: any[] = [];
+  loadingRuntime = false;
 
-  themeMode: ThemeMode = 'system';
+  themeMode: ThemeMode = 'dark';
 
   private orgIdSub: Subscription | null = null;
   private userSub: Subscription | null = null;
@@ -114,7 +103,7 @@ export class SettingsComponent implements OnInit, OnDestroy {
     return this.organizations.find(o => o.id === this.selectedOrgId)?.invite_code ?? '';
   }
 
-  copyInviteCode() {
+  copyInviteCode(): void {
     const code = this.selectedOrganizationInviteCode;
     if (!code) return;
     navigator.clipboard.writeText(code).then(() => {
@@ -124,7 +113,7 @@ export class SettingsComponent implements OnInit, OnDestroy {
     });
   }
 
-  rotateInviteCode() {
+  rotateInviteCode(): void {
     if (!this.selectedOrgId || this.isRotatingInvite) return;
     this.isRotatingInvite = true;
     this.api.rotateInviteCode(this.selectedOrgId).subscribe({
@@ -141,15 +130,13 @@ export class SettingsComponent implements OnInit, OnDestroy {
     });
   }
 
-  setTheme(mode: ThemeMode) {
+  setTheme(mode: ThemeMode): void {
     this.theme.setMode(mode);
     this.toast.push(`Theme set to ${mode}`, 'info');
   }
 
-  copyOrgId() {
-    if (!this.selectedOrgId) {
-      return;
-    }
+  copyOrgId(): void {
+    if (!this.selectedOrgId) return;
     navigator.clipboard.writeText(this.selectedOrgId).then(() => {
       this.toast.push('Organization ID copied', 'success');
     }).catch(() => {
@@ -157,14 +144,14 @@ export class SettingsComponent implements OnInit, OnDestroy {
     });
   }
 
-  logout() {
+  logout(): void {
     this.auth.logout().subscribe({
       next: () => this.router.navigate(['/login']),
       error: () => this.toast.push('Logout failed', 'error')
     });
   }
 
-  loadOrganizations() {
+  loadOrganizations(): void {
     this.api.getOrganizations().subscribe({
       next: (data) => {
         this.organizations = data;
@@ -180,8 +167,7 @@ export class SettingsComponent implements OnInit, OnDestroy {
           this.router.navigate(['/onboarding']);
         }
       },
-      error: (err) => {
-        console.error('Failed to load orgs', err);
+      error: () => {
         if (!this.isOnboarding) {
           this.router.navigate(['/onboarding']);
         }
@@ -189,28 +175,32 @@ export class SettingsComponent implements OnInit, OnDestroy {
     });
   }
 
-  onOrgChange() {
-    if (!this.selectedOrgId) {
-      return;
-    }
-
+  onOrgChange(): void {
+    if (!this.selectedOrgId) return;
     this.auth.setOrgId(this.selectedOrgId);
+    this.refreshRuntimes();
+  }
 
-    this.api.getSecrets(this.selectedOrgId).subscribe({
-      next: (secrets) => this.currentSecrets = secrets,
-      error: (err) => console.error('Failed to load secrets', err)
-    });
-
+  refreshRuntimes(): void {
+    this.loadingRuntime = true;
     this.api.getProviders().subscribe({
-      next: (res) => this.embedrouteStatus = res?.embedroute || null,
-      error: () => this.embedrouteStatus = null
+      next: (res) => {
+        this.loadingRuntime = false;
+        this.embedrouteStatus = res?.embedroute || null;
+        this.ollamaStatus = res?.ollama || null;
+        this.providers = res?.providers || [];
+      },
+      error: () => {
+        this.loadingRuntime = false;
+        this.embedrouteStatus = null;
+        this.ollamaStatus = null;
+        this.providers = [];
+      }
     });
   }
 
-  createOrganization() {
-    if (!this.newOrgName.trim()) {
-      return;
-    }
+  createOrganization(): void {
+    if (!this.newOrgName.trim()) return;
     this.isCreatingOrg = true;
     this.api.createOrganization(this.newOrgName).subscribe({
       next: (org) => {
@@ -219,26 +209,22 @@ export class SettingsComponent implements OnInit, OnDestroy {
         this.isCreatingOrg = false;
         this.selectedOrgId = createdOrgId;
         this.auth.setOrgId(createdOrgId || null);
-        this.loadOrganizations();
         this.toast.push('Organization created', 'success');
         if (this.isOnboarding) {
-          setTimeout(() => {
-            document.querySelector('.api-key-section')?.scrollIntoView({ behavior: 'smooth' });
-          }, 300);
+          this.router.navigate(['/workspace']);
+        } else {
+          this.loadOrganizations();
         }
       },
-      error: (err) => {
-        console.error(err);
+      error: () => {
         this.isCreatingOrg = false;
         this.toast.push('Could not create organization', 'error');
       }
     });
   }
 
-  joinOrganization() {
-    if (!this.joinOrgId.trim() || !this.joinInviteCode.trim()) {
-      return;
-    }
+  joinOrganization(): void {
+    if (!this.joinOrgId.trim() || !this.joinInviteCode.trim()) return;
     this.isJoiningOrg = true;
     this.joinErrorMessage = '';
 
@@ -250,121 +236,17 @@ export class SettingsComponent implements OnInit, OnDestroy {
         this.isJoiningOrg = false;
         this.selectedOrgId = orgId;
         this.auth.setOrgId(orgId);
-        this.loadOrganizations();
+        this.toast.push('Joined organization', 'success');
         if (this.isOnboarding) {
-          setTimeout(() => {
-            document.querySelector('.api-key-section')?.scrollIntoView({ behavior: 'smooth' });
-          }, 300);
+          this.router.navigate(['/workspace']);
+        } else {
+          this.loadOrganizations();
         }
       },
       error: (err) => {
-        console.error(err);
         this.isJoiningOrg = false;
         this.joinErrorMessage = err.error?.detail || 'Failed to join organization. Check the ID and invite code.';
       }
     });
-  }
-
-  startAddSecret() {
-    this.isEditingSecret = false;
-    this.editingSecretId = null;
-    this.rawApiKey = '';
-    this.keySuccessMessage = '';
-  }
-
-  editSecret(secret: Secret) {
-    this.isEditingSecret = true;
-    this.editingSecretId = secret.id;
-    this.provider = secret.provider;
-    this.rawApiKey = '';
-    this.keySuccessMessage = '';
-  }
-
-  saveSecret() {
-    if (!this.selectedOrgId || !this.rawApiKey.trim()) {
-      return;
-    }
-    this.isAddingKey = true;
-    this.keySuccessMessage = '';
-
-    if (this.isEditingSecret && this.editingSecretId) {
-      this.api.updateSecret(this.selectedOrgId, this.editingSecretId, this.provider, this.rawApiKey).subscribe({
-        next: (res) => {
-          this.rawApiKey = '';
-          this.isAddingKey = false;
-          this.keyStatus = 'success';
-          this.keySuccessMessage = `Key updated. Preview: ${res.key_preview}`;
-          this.onOrgChange();
-          this.isEditingSecret = false;
-          this.editingSecretId = null;
-          this.toast.push('API key updated', 'success');
-        },
-        error: (err) => {
-          console.error(err);
-          this.isAddingKey = false;
-          this.keyStatus = 'error';
-          this.keySuccessMessage = 'Error: Could not update API key.';
-          this.toast.push('Error updating API key', 'error');
-        }
-      });
-    } else {
-      this.api.addSecret(this.selectedOrgId, this.provider, this.rawApiKey).subscribe({
-        next: (res) => {
-          this.rawApiKey = '';
-          this.isAddingKey = false;
-          this.keyStatus = 'success';
-          this.keySuccessMessage = `Key securely encrypted and stored. Preview: ${res.key_preview}`;
-          this.onOrgChange();
-          this.toast.push('API key saved', 'success');
-
-          if (this.isOnboarding) {
-            setTimeout(() => {
-              this.router.navigate(['/workspace']);
-            }, 2000);
-          }
-        },
-        error: (err) => {
-          console.error(err);
-          this.isAddingKey = false;
-          this.keyStatus = 'error';
-          this.keySuccessMessage = 'Error: Could not save API key.';
-          this.toast.push('Error saving API key', 'error');
-        }
-      });
-    }
-  }
-
-  addApiKey() {
-    this.saveSecret();
-  }
-
-  deleteSecret(secretId: string) {
-    this.deletingSecretId = secretId;
-  }
-
-  confirmDeleteSecret() {
-    if (!this.selectedOrgId || !this.deletingSecretId) {
-      return;
-    }
-    this.api.deleteSecret(this.selectedOrgId, this.deletingSecretId).subscribe({
-      next: () => {
-        this.keyStatus = 'success';
-        this.keySuccessMessage = 'API key deleted successfully.';
-        this.deletingSecretId = null;
-        this.onOrgChange();
-        this.toast.push('API key deleted', 'success');
-      },
-      error: (err) => {
-        console.error(err);
-        this.keyStatus = 'error';
-        this.keySuccessMessage = 'Error: Could not delete API key.';
-        this.deletingSecretId = null;
-        this.toast.push('Error deleting API key', 'error');
-      }
-    });
-  }
-
-  cancelDeleteSecret() {
-    this.deletingSecretId = null;
   }
 }

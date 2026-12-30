@@ -4,13 +4,11 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.future import select
 from database import get_db
 import models
 import schemas
 from security import get_current_user, require_organization
-from auth_utils import encrypt_api_key
 from audit import record_audit_event
 
 router = APIRouter(prefix="/organizations", tags=["Organizations"])
@@ -123,114 +121,3 @@ async def join_organization(
     await db.commit()
 
     return {"message": f"Successfully joined {org.name}", "org_id": str(org.id)}
-
-
-@router.post("/{org_id}/secrets")
-async def add_secret(
-    org_id: UUID,
-    secret_data: schemas.SecretCreate,
-    current_user: models.User = Depends(require_organization),
-    db: AsyncSession = Depends(get_db)
-):
-    if current_user.org_id != org_id:
-        raise HTTPException(status_code=403, detail="Unauthorized. You do not belong to this organization.")
-
-    encrypted_val = encrypt_api_key(secret_data.raw_api_key)
-    preview = f"{secret_data.raw_api_key[:4]}...{secret_data.raw_api_key[-4:]}" if len(secret_data.raw_api_key) > 8 else "****"
-
-    new_secret = models.OrganizationSecret(
-        org_id=current_user.org_id,
-        provider=secret_data.provider,
-        encrypted_key=encrypted_val,
-        key_preview=preview,
-    )
-
-    db.add(new_secret)
-    await record_audit_event(
-        db,
-        org_id=current_user.org_id,
-        user_uid=current_user.uid,
-        action="secret.created",
-        target_type="secret",
-        metadata={"provider": secret_data.provider, "key_preview": preview},
-    )
-    try:
-        await db.commit()
-    except IntegrityError:
-        await db.rollback()
-        raise HTTPException(
-            status_code=409,
-            detail=f"An API key for provider '{secret_data.provider}' already exists. Update or delete it first.",
-        )
-
-    return {"message": "Key securely stored.", "key_preview": preview}
-
-
-@router.get("/{org_id}/secrets", response_model=list[schemas.SecretResponse])
-async def get_secrets(
-    org_id: UUID,
-    current_user: models.User = Depends(require_organization),
-    db: AsyncSession = Depends(get_db)
-):
-    if current_user.org_id != org_id:
-        raise HTTPException(status_code=403, detail="Unauthorized. You do not belong to this organization.")
-
-    stmt = select(models.OrganizationSecret).where(models.OrganizationSecret.org_id == org_id)
-    result = await db.execute(stmt)
-    return result.scalars().all()
-
-
-@router.put("/{org_id}/secrets/{secret_id}")
-async def update_secret(
-    org_id: UUID,
-    secret_id: UUID,
-    secret_data: schemas.SecretUpdate,
-    current_user: models.User = Depends(require_organization),
-    db: AsyncSession = Depends(get_db)
-):
-    if current_user.org_id != org_id:
-        raise HTTPException(status_code=403, detail="Unauthorized. You do not belong to this organization.")
-
-    stmt = select(models.OrganizationSecret).where(
-        (models.OrganizationSecret.org_id == org_id) & (models.OrganizationSecret.id == secret_id)
-    )
-    result = await db.execute(stmt)
-    secret = result.scalars().first()
-
-    if not secret:
-        raise HTTPException(status_code=404, detail="Secret not found.")
-
-    if secret_data.provider:
-        secret.provider = secret_data.provider
-    if secret_data.raw_api_key:
-        secret.encrypted_key = encrypt_api_key(secret_data.raw_api_key)
-        secret.key_preview = f"{secret_data.raw_api_key[:4]}...{secret_data.raw_api_key[-4:]}" if len(secret_data.raw_api_key) > 8 else "****"
-
-    await db.commit()
-    await db.refresh(secret)
-    return {"message": "Secret updated successfully.", "key_preview": secret.key_preview}
-
-
-@router.delete("/{org_id}/secrets/{secret_id}")
-async def delete_secret(
-    org_id: UUID,
-    secret_id: UUID,
-    current_user: models.User = Depends(require_organization),
-    db: AsyncSession = Depends(get_db)
-):
-    if current_user.org_id != org_id:
-        raise HTTPException(status_code=403, detail="Unauthorized. You do not belong to this organization.")
-
-    stmt = select(models.OrganizationSecret).where(
-        (models.OrganizationSecret.org_id == org_id) & (models.OrganizationSecret.id == secret_id)
-    )
-    result = await db.execute(stmt)
-    secret = result.scalars().first()
-
-    if not secret:
-        raise HTTPException(status_code=404, detail="Secret not found.")
-
-    await db.delete(secret)
-    await db.commit()
-
-    return {"message": "Secret deleted successfully."}

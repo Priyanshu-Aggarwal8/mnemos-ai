@@ -94,8 +94,8 @@ class AgentDefinitionCreate(BaseModel):
     name: str
     purpose: str
     system_prompt: str
-    provider: str = "google"
-    model_name: str = "gemini-2.5-flash"
+    provider: str = "embedroute"
+    model_name: str = "Qwen2.5-0.5B-Instruct"
     base_url: Optional[str] = None
     tool_ids: List[UUID] = []
     mcp_server_ids: List[UUID] = []
@@ -105,7 +105,7 @@ class AgentDefinitionResponse(BaseModel):
     name: str
     purpose: str
     system_prompt: str
-    provider: str = "google"
+    provider: str = "embedroute"
     model_name: str
     base_url: Optional[str] = None
     tool_ids: List[UUID] = []

@@ -49,11 +49,11 @@
 
       <!-- CHAPTER 02: HYBRID RAG (LEFT) -->
       <div class="chapter ch-rag">
-        <div class="ch-panel ch-panel--left" style="--c: #26F2D5;">
-          <span class="mono-tag"><span class="mono-dot" style="--dot-color: #26F2D5;"></span>02 / Hybrid RAG</span>
+        <div class="ch-panel ch-panel--left" style="--c: #7983F5;">
+          <span class="mono-tag" style="color: #B5BAC1;"><span class="mono-dot" style="--dot-color: #7983F5;"></span>02 / Hybrid RAG</span>
           <h2 class="ch-title">Dense + lexical recall.</h2>
           <p class="ch-desc">
-            Fuses <code>pgvector</code> HNSW embeddings with Postgres GIN BM25 via Reciprocal Rank Fusion and optional EmbedRoute reranking — emitting real source citations over WebSocket.
+            Fuses <code>pgvector</code> HNSW embeddings with Postgres GIN BM25 via Reciprocal Rank Fusion and EmbedRoute reranking, emitting source citations over WebSocket.
           </p>
           <pre class="ch-code"><code>fused = reciprocal_rank_fusion(
   dense_rows,   # pgvector HNSW
@@ -66,11 +66,11 @@ ranked = rerank_documents(q, docs, top_n=3)</code></pre>
 
       <!-- CHAPTER 03: MCP & SANDBOX (RIGHT) -->
       <div class="chapter ch-mcp">
-        <div class="ch-panel ch-panel--right" style="--c: #7C85FF;">
-          <span class="mono-tag"><span class="mono-dot" style="--dot-color: #7C85FF;"></span>03 / MCP &amp; Sandbox</span>
+        <div class="ch-panel ch-panel--right" style="--c: #949CF7;">
+          <span class="mono-tag" style="color: #B5BAC1;"><span class="mono-dot" style="--dot-color: #949CF7;"></span>03 / MCP &amp; Sandbox</span>
           <h2 class="ch-title">Isolated tools. Open protocol.</h2>
           <p class="ch-desc">
-            AST validation blocks dunder traversal, forbidden imports, and <code>__builtins__</code>. Connect external Streamable HTTP MCP servers with encrypted auth headers and org-scoped HITL approval gates.
+            AST validation blocks dunder traversal, forbidden imports, and <code>__builtins__</code>. Discover public MCP servers from the official registry or connect self-hosted endpoints with approval gates.
           </p>
           <pre class="ch-code"><code>client = HttpMcpClient(
   endpoint_url=server.url,
@@ -80,13 +80,13 @@ info, tools = client.discover_tools()</code></pre>
         </div>
       </div>
 
-      <!-- CHAPTER 04: EMBEDROUTE GPU (WARM STONE BAND!) -->
+      <!-- CHAPTER 04: EMBEDROUTE GPU (CRISP LIGHT SLATE BAND) -->
       <div class="chapter ch-gpu">
         <div class="ch-panel ch-panel--left ch-panel--stone">
-          <span class="mono-tag" style="color: rgba(44,40,37,0.72);"><span class="mono-dot" style="--dot-color: #2C2825;"></span>04 / Zero-CUDA Runtime</span>
-          <h2 class="ch-title" style="color: #2C2825;">Runs on any GPU.</h2>
-          <p class="ch-desc" style="color: rgba(44,40,37,0.76);">
-            One Rust + wgpu sidecar handles 384d embeddings, reranking, and routing on Vulkan, DX12, or Metal — click any layer below.
+          <span class="mono-tag" style="color: #5C5E66;"><span class="mono-dot" style="--dot-color: #23A55A;"></span>04 / Zero-CUDA Runtime</span>
+          <h2 class="ch-title" style="color: #060607;">Runs on any GPU.</h2>
+          <p class="ch-desc" style="color: #313338;">
+            One Rust + wgpu sidecar handles 384d embeddings, reranking, and routing on Vulkan, DX12, or Metal. Select a layer below to inspect it.
           </p>
 
           <div class="bundle-bar">
@@ -96,6 +96,7 @@ info, tools = client.discover_tools()</code></pre>
                     [class.is-on]="selectedSegmentId === seg.id"
                     [style.flex]="seg.share"
                     [style.background]="seg.color"
+                    [attr.aria-label]="seg.label"
                     (click)="selectSegment(seg.id)"></button>
           </div>
           <div class="bundle-chips">
@@ -120,14 +121,14 @@ info, tools = client.discover_tools()</code></pre>
       <!-- CHAPTER 05: DEPLOY & LAUNCH (CENTER) -->
       <div class="chapter ch-deploy">
         <div class="deploy-card">
-          <span class="mono-tag mb-3"><span class="mono-dot" style="--dot-color: #8DFF55;"></span>05 / Ready</span>
+          <span class="mono-tag mb-3" style="color: #B5BAC1;"><span class="mono-dot" style="--dot-color: #23A55A;"></span>05 / Ready</span>
           <h2 class="deploy-title">Start orchestrating.</h2>
           <p class="deploy-desc">
-            Launch Postgres, Redis, EmbedRoute, FastAPI, and the Angular studio locally in one command.
+            Launch Postgres, Redis, EmbedRoute, FastAPI, and the Angular studio locally with zero API keys.
           </p>
           <div class="deploy-actions">
-            <button type="button" (click)="goToLogin()" class="ui-rainbow deploy-btn">Launch Studio</button>
-            <a routerLink="/workspace" class="hero-outline-btn deploy-btn">Open Workspace →</a>
+            <a routerLink="/workspace" class="ui-primary deploy-btn">Open Workspace →</a>
+            <a routerLink="/mcp" class="hero-outline-btn deploy-btn">Discover MCP Servers</a>
           </div>
         </div>
       </div>
@@ -169,7 +170,8 @@ info, tools = client.discover_tools()</code></pre>
           <div class="app-footer__heading">Platform</div>
           <div class="app-footer__links">
             <a routerLink="/workspace" class="app-footer__link">Workspace</a>
-            <a routerLink="/tools/create" class="app-footer__link">Tools &amp; MCP</a>
+            <a routerLink="/mcp" class="app-footer__link">MCP Registry</a>
+            <a routerLink="/tools/create" class="app-footer__link">Python Tools</a>
             <a routerLink="/agents/create" class="app-footer__link">Agents</a>
             <a routerLink="/documents" class="app-footer__link">Documents</a>
           </div>
@@ -177,7 +179,7 @@ info, tools = client.discover_tools()</code></pre>
         <div>
           <div class="app-footer__heading">Runtime</div>
           <div class="app-footer__links">
-            <a routerLink="/settings" class="app-footer__link">API Keys</a>
+            <a routerLink="/settings" class="app-footer__link">Local Runtimes</a>
             <a routerLink="/profile" class="app-footer__link">Profile</a>
             <a href="https://github.com/Priyanshu-Aggarwal8/EmbedRoute" target="_blank" rel="noopener" class="app-footer__link">EmbedRoute</a>
           </div>
@@ -186,7 +188,7 @@ info, tools = client.discover_tools()</code></pre>
           <div class="app-footer__heading">Source</div>
           <div class="app-footer__links">
             <a href="https://github.com/Priyanshu-Aggarwal8/mnemos-ai" target="_blank" rel="noopener" class="app-footer__link">GitHub</a>
-            <a href="https://build.nvidia.com/settings" target="_blank" rel="noopener" class="app-footer__link">NVIDIA NIM</a>
+            <a href="https://ollama.com" target="_blank" rel="noopener" class="app-footer__link">Ollama</a>
           </div>
         </div>
       </div>

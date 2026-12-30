@@ -88,6 +88,13 @@ export class ThemeService implements OnDestroy {
   }
 
   private applyTheme(mode: ThemeMode) {
-    document.documentElement.classList.toggle('dark', this.resolveDark(mode));
+    const isDark = this.resolveDark(mode);
+    const root = document.documentElement;
+    root.classList.toggle('dark', isDark);
+    root.style.colorScheme = isDark ? 'dark' : 'light';
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) {
+      meta.setAttribute('content', isDark ? '#2B2D31' : '#F2F3F5');
+    }
   }
 }

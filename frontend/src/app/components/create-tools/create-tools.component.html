@@ -2,11 +2,14 @@
   <div class="page-container">
     <header class="page-header">
       <div class="page-header__copy">
-        <span class="mono-tag"><span class="mono-dot" style="--dot-color: var(--sig-lime);"></span>02 / Sandbox &amp; MCP Studio</span>
-        <h1 class="page-title">Tools &amp; MCP Servers</h1>
-        <p class="page-subtitle">Build isolated Python tools validated by AST + subprocess checks, or connect external Streamable HTTP MCP servers.</p>
+        <span class="mono-tag"><span class="mono-dot"></span>Sandbox Studio</span>
+        <h1 class="page-title">Custom Python Tools</h1>
+        <p class="page-subtitle">Build isolated Python tools validated by AST + subprocess checks before agents can invoke them.</p>
       </div>
-      <a routerLink="/workspace" class="btn-ghost flex-shrink-0">← Back to Workspace</a>
+      <div class="flex items-center gap-2 flex-shrink-0">
+        <a routerLink="/mcp" class="btn-secondary py-2 px-3">MCP Registry</a>
+        <a routerLink="/workspace" class="btn-ghost">← Workspace</a>
+      </div>
     </header>
 
     <div class="wb-grid-2">
@@ -149,67 +152,25 @@
           </div>
         </section>
 
-        <section class="wb-panel space-y-4">
+        <section class="wb-panel space-y-3">
           <div class="wb-panel__head">
             <div>
-              <span class="mono-tag"><span class="mono-dot" style="--dot-color: var(--sig-indigo);"></span>Streamable HTTP</span>
-              <h2 class="wb-panel__title">MCP Tool Servers ({{ mcpServers.length }})</h2>
-              <p class="wb-panel__desc">Connect external Model Context Protocol servers and discover tools.</p>
+              <span class="mono-tag"><span class="mono-dot"></span>External Protocol</span>
+              <h2 class="wb-panel__title">MCP Servers ({{ mcpServers.length }})</h2>
+              <p class="wb-panel__desc">Discover public MCP servers or connect self-hosted Streamable HTTP endpoints on the dedicated MCP page.</p>
             </div>
+            <a routerLink="/mcp" class="btn-accent py-1.5 px-3 flex-shrink-0">Open MCP Hub</a>
           </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label class="field-lbl">Server Name</label>
-              <input type="text" [(ngModel)]="mcpName" placeholder="e.g., GitHub Tools" class="input-field" />
-            </div>
-            <div>
-              <label class="field-lbl">Endpoint URL</label>
-              <input type="url" [(ngModel)]="mcpEndpointUrl" placeholder="https://example.com/mcp" class="input-field font-mono text-sm" />
-            </div>
+          <div *ngIf="mcpServers.length === 0" class="info-tile text-xs muted font-mono">
+            No MCP servers registered yet. Browse the official directory in MCP Hub.
           </div>
-
-          <div>
-            <label class="field-lbl">Authorization Header (optional, encrypted)</label>
-            <input type="password" [(ngModel)]="mcpAuthHeader" placeholder="Bearer ..." class="input-field font-mono text-sm" />
-          </div>
-
-          <label class="flex items-center gap-2 text-xs text-default font-mono cursor-pointer">
-            <input type="checkbox" [(ngModel)]="mcpRequiresApproval" class="accent-check" />
-            <span>Require human approval before executing tools from this server</span>
-          </label>
-
-          <button type="button"
-                  (click)="addMcpServer()"
-                  [disabled]="!mcpName.trim() || !mcpEndpointUrl.trim() || isSavingMcp"
-                  class="w-full py-2.5 px-4 btn-accent disabled:opacity-40">
-            {{ isSavingMcp ? 'Registering...' : 'Register MCP Server' }}
-          </button>
-
-          <div *ngIf="mcpServers.length > 0" class="space-y-3 pt-2 border-t border-theme">
-            <div *ngFor="let server of mcpServers" class="info-tile flex items-start justify-between gap-4 flex-wrap">
-              <div class="min-w-0 flex-1">
-                <div class="flex flex-wrap items-center gap-2">
-                  <div class="info-tile__value font-mono text-sm">{{ server.name }}</div>
-                  <span class="sandbox-badge" [class.sandbox-badge--fail]="server.status === 'error'">{{ server.status }}</span>
-                </div>
-                <div class="info-tile__meta font-mono truncate">{{ server.endpoint_url || server.transport }}</div>
-                <div class="info-tile__meta mt-1">Discovered tools: {{ server.discovered_tools.length }}</div>
-                <div *ngIf="server.last_error" class="info-tile__meta text-danger mt-1">{{ server.last_error }}</div>
+          <div *ngIf="mcpServers.length > 0" class="space-y-2">
+            <div *ngFor="let server of mcpServers" class="info-tile flex items-center justify-between gap-3">
+              <div class="min-w-0">
+                <div class="info-tile__value text-sm truncate">{{ server.name }}</div>
+                <div class="info-tile__meta font-mono text-xs truncate">{{ server.discovered_tools.length }} tool(s) · {{ server.status }}</div>
               </div>
-              <div class="flex gap-2 flex-shrink-0">
-                <button type="button"
-                        (click)="discoverMcp(server)"
-                        [disabled]="discoveringMcpId === server.id"
-                        class="px-3 py-1.5 btn-secondary disabled:opacity-50">
-                  {{ discoveringMcpId === server.id ? 'Scanning...' : 'Discover' }}
-                </button>
-                <button type="button"
-                        (click)="deleteMcp(server)"
-                        class="px-3 py-1.5 btn-danger">
-                  Delete
-                </button>
-              </div>
+              <a routerLink="/mcp" class="btn-secondary py-1 px-2.5 text-xs flex-shrink-0">Manage</a>
             </div>
           </div>
         </section>

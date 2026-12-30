@@ -2,26 +2,29 @@
 
   <header *ngIf="!(isLoginPage$ | async) && !(isOnboardingPage$ | async)"
           class="app-header z-20 flex-shrink-0"
-          [class.app-header--transparent]="isLandingPage$ | async">
+          [class.app-header--landing]="isLandingPage$ | async">
     <div class="app-header__inner">
-      <div class="flex items-center gap-4 min-w-0">
+      <div class="flex items-center gap-3 min-w-0">
         <a routerLink="/landing" class="no-underline flex-shrink-0">
           <app-brand-mark size="sm" variant="full"></app-brand-mark>
         </a>
         <span class="app-header__version hidden sm:inline">2.0.0</span>
       </div>
 
-      <nav class="app-header__menu">
+      <nav class="app-header__menu" aria-label="Primary navigation">
         <a routerLink="/workspace"
            routerLinkActive="is-active"
            [routerLinkActiveOptions]="{ exact: true }"
            class="app-header__nav app-header__nav--sm">
-          <span class="app-header__nav-label app-header__nav-label--new">Workspace</span>
+          <span class="app-header__nav-label">Workspace</span>
+        </a>
+        <a routerLink="/mcp" routerLinkActive="is-active" class="app-header__nav app-header__nav--sm">
+          <span class="app-header__nav-label">MCP</span>
         </a>
         <a routerLink="/tools/create" routerLinkActive="is-active" class="app-header__nav app-header__nav--sm">
           <span class="app-header__nav-label">Tools</span>
         </a>
-        <a routerLink="/agents/create" routerLinkActive="is-active" class="app-header__nav app-header__nav--sm">
+        <a routerLink="/agents/create" routerLinkActive="is-active" class="app-header__nav app-header__nav--md">
           <span class="app-header__nav-label">Agents</span>
         </a>
         <a routerLink="/documents" routerLinkActive="is-active" class="app-header__nav app-header__nav--md">
@@ -32,53 +35,55 @@
         </a>
 
         <ng-container *ngIf="(isLandingPage$ | async) && !(isLoggedIn$ | async); else appActions">
-          <button type="button" (click)="goToLogin()" class="ui-rainbow app-header__cta">
-            Launch Studio
+          <button type="button" (click)="goToLogin()" class="ui-primary app-header__cta">
+            Sign In
           </button>
         </ng-container>
 
         <ng-template #appActions>
           <div class="relative">
-            <button type="button" (click)="showKeyDropdown = !showKeyDropdown" class="app-header__icon-btn" [title]="hasOrgKey ? 'API key configured' : 'No API key'">
-              <span [ngClass]="hasOrgKey ? 'status-dot-success' : 'status-dot-danger'" class="w-2 h-2 rounded-full inline-block"></span>
+            <button
+              type="button"
+              (click)="showRuntimeDropdown = !showRuntimeDropdown"
+              class="app-header__icon-btn"
+              [attr.aria-label]="embedrouteStatusLabel"
+              [title]="embedrouteStatusLabel">
+              <span [ngClass]="embedrouteOnline ? 'status-dot-success' : 'status-dot-danger'" class="w-2 h-2 rounded-full inline-block"></span>
             </button>
-            <div *ngIf="showKeyDropdown" class="absolute right-0 mt-2 w-72 card p-3 z-30">
-              <div *ngIf="secretSummary && secretSummary.length > 0; else noKey">
-                <div *ngFor="let s of secretSummary" class="py-2 border-b last:border-b-0 border-theme">
-                  <div class="mono-tag"><span class="mono-dot" style="--dot-color: var(--sig-green);"></span>{{ s.provider }}</div>
-                  <div class="text-xs muted mt-1 font-mono">{{ s.key_preview }}</div>
-                </div>
-                <div class="mt-3 text-right">
-                  <a routerLink="/settings" (click)="showKeyDropdown = false" class="text-xs link-accent font-mono uppercase">Manage Keys</a>
-                </div>
+            <div *ngIf="showRuntimeDropdown" class="absolute right-0 mt-2 w-72 card p-3 z-30">
+              <div class="mono-tag"><span class="mono-dot" [style.--dot-color]="embedrouteOnline ? '#23A55A' : '#DA373C'"></span>Local GPU Runtime</div>
+              <div class="text-sm font-semibold mt-1.5">{{ embedrouteOnline ? 'EmbedRoute Online' : 'EmbedRoute Offline' }}</div>
+              <div class="text-xs muted mt-1 font-mono truncate">{{ embedrouteInfo?.url || 'EMBEDROUTE_URL not set' }}</div>
+              <div *ngIf="embedrouteInfo?.models?.length" class="text-xs muted mt-1 font-mono truncate">
+                Models: {{ embedrouteInfo.models.join(', ') }}
               </div>
-              <ng-template #noKey>
-                <div class="text-xs muted font-mono">No API key configured.</div>
-              </ng-template>
+              <div class="mt-3 text-right">
+                <a routerLink="/settings" (click)="showRuntimeDropdown = false" class="text-xs link-accent font-mono uppercase">Runtime Settings</a>
+              </div>
             </div>
           </div>
 
-          <button type="button" (click)="toggleDarkMode()" title="Toggle theme" class="app-header__icon-btn">
-            <svg *ngIf="!darkMode" xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor"><path d="M10 2a1 1 0 011 1v1a1 1 0 11-2 0V3a1 1 0 011-1zM4.22 5.47a1 1 0 011.42 0L6.8 6.6a1 1 0 11-1.42 1.42L4.22 6.9a1 1 0 010-1.42zM2 10a1 1 0 011-1h1a1 1 0 110 2H3a1 1 0 01-1-1zm13 0a1 1 0 011-1h1a1 1 0 110 2h-1a1 1 0 01-1-1zM4.22 14.53a1 1 0 010-1.42l1.16-1.16a1 1 0 111.42 1.42l-1.16 1.16a1 1 0 01-1.42 0zM10 16a1 1 0 011 1v1a1 1 0 11-2 0v-1a1 1 0 011-1zM14.78 14.53a1 1 0 011.42 0l1.16 1.16a1 1 0 11-1.42 1.42l-1.16-1.16a1 1 0 010-1.42z"/></svg>
-            <svg *ngIf="darkMode" xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor"><path d="M17.293 13.293A8 8 0 116.707 2.707a7 7 0 0010.586 10.586z"/></svg>
+          <button type="button" (click)="toggleDarkMode()" [attr.aria-label]="darkMode ? 'Switch to light mode' : 'Switch to dark mode'" title="Toggle theme" class="app-header__icon-btn">
+            <svg *ngIf="!darkMode" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor"><path d="M10 2a1 1 0 011 1v1a1 1 0 11-2 0V3a1 1 0 011-1zM4.22 5.47a1 1 0 011.42 0L6.8 6.6a1 1 0 11-1.42 1.42L4.22 6.9a1 1 0 010-1.42zM2 10a1 1 0 011-1h1a1 1 0 110 2H3a1 1 0 01-1-1zm13 0a1 1 0 011-1h1a1 1 0 110 2h-1a1 1 0 01-1-1zM4.22 14.53a1 1 0 010-1.42l1.16-1.16a1 1 0 111.42 1.42l-1.16 1.16a1 1 0 01-1.42 0zM10 16a1 1 0 011 1v1a1 1 0 11-2 0v-1a1 1 0 011-1zM14.78 14.53a1 1 0 011.42 0l1.16 1.16a1 1 0 11-1.42 1.42l-1.16-1.16a1 1 0 010-1.42z"/></svg>
+            <svg *ngIf="darkMode" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor"><path d="M17.293 13.293A8 8 0 116.707 2.707a7 7 0 0010.586 10.586z"/></svg>
           </button>
 
           <div class="relative">
-            <button type="button" (click)="showProfileDropdown = !showProfileDropdown" class="app-header__icon-btn" title="Account">
-              <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-4 5-6 8-6s6.5 2 8 6"/></svg>
+            <button type="button" (click)="showProfileDropdown = !showProfileDropdown" class="app-header__icon-btn" aria-label="Account menu" title="Account">
+              <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-4 5-6 8-6s6.5 2 8 6"/></svg>
             </button>
             <div *ngIf="showProfileDropdown" class="absolute right-0 mt-2 w-40 card p-1.5 z-30">
               <button type="button" (click)="openProfile()" class="dropdown-item">Profile</button>
-              <button type="button" (click)="logout()" class="dropdown-item">Logout</button>
+              <button type="button" (click)="logout()" class="dropdown-item">Sign Out</button>
             </div>
           </div>
 
-          <a routerLink="/tools/create" class="ui-rainbow app-header__cta app-header__cta--lg">
-            MCP Studio
+          <a routerLink="/mcp" class="ui-primary app-header__cta app-header__cta--lg">
+            Discover MCP
           </a>
 
           <button type="button" (click)="mobileMenuOpen = !mobileMenuOpen" class="app-header__icon-btn app-header__menu-btn" aria-label="Toggle navigation">
-            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="7" x2="21" y2="7"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="17" x2="21" y2="17"/></svg>
+            <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="7" x2="21" y2="7"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="17" x2="21" y2="17"/></svg>
           </button>
         </ng-template>
       </nav>
@@ -86,11 +91,11 @@
 
     <div *ngIf="mobileMenuOpen" class="app-header__mobile">
       <a routerLink="/workspace" (click)="mobileMenuOpen = false" routerLinkActive="is-active">Workspace</a>
-      <a routerLink="/tools/create" (click)="mobileMenuOpen = false" routerLinkActive="is-active">Tools &amp; MCP</a>
+      <a routerLink="/mcp" (click)="mobileMenuOpen = false" routerLinkActive="is-active">MCP Registry</a>
+      <a routerLink="/tools/create" (click)="mobileMenuOpen = false" routerLinkActive="is-active">Tools</a>
       <a routerLink="/agents/create" (click)="mobileMenuOpen = false" routerLinkActive="is-active">Agents</a>
       <a routerLink="/documents" (click)="mobileMenuOpen = false" routerLinkActive="is-active">Documents</a>
       <a routerLink="/settings" (click)="mobileMenuOpen = false" routerLinkActive="is-active">Settings</a>
-      <a routerLink="/profile" (click)="mobileMenuOpen = false" routerLinkActive="is-active">Profile</a>
     </div>
   </header>
 
