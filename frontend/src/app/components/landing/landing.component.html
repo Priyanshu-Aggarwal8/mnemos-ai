@@ -1,107 +1,53 @@
 <div class="mnemos-landing">
 
   <!-- ========================================================
-       STAGE 1: DEEP OBSIDIAN HERO + INTERACTIVE MEMORY CORE
+       STAGE 1: PURE OBSIDIAN HERO + SCULPTURAL CRT DIAL
        ======================================================== -->
   <section class="hero-stage">
-    <div class="hero-grid-bg" aria-hidden="true"></div>
-    <div class="hero-glow" aria-hidden="true"></div>
-
     <div class="hero-inner">
-      <div class="hero-copy animate-pop">
-        <div class="mono-tag mb-5">
-          <span class="mono-dot mono-dot--round" style="--dot-color: var(--sig-green);"></span>
-          LOCAL-FIRST &nbsp;/&nbsp; ZERO-CUDA &nbsp;/&nbsp; MULTI-TENANT
-        </div>
-
+      <div class="hero-copy">
         <h1 class="hero-title">
-          Orchestrate agents.<br />
-          <span class="hero-title__dim">On any GPU.</span>
+          Agent engine<br />
+          for local<br />
+          GPUs.
         </h1>
-
         <p class="hero-subtitle">
-          A precision multi-agent workspace combining hybrid <code>pgvector</code> RAG,
-          AST-sandboxed tools, Streamable HTTP MCP, NVIDIA NIM, and EmbedRoute acceleration.
+          Fast, zero-CUDA, multi-tenant workspace to orchestrate hybrid RAG, sandboxed tools, and MCP servers.
         </p>
-
-        <div class="hero-actions">
-          <button type="button" (click)="goToLogin()" class="ui-rainbow btn-elevated">
-            Launch Studio
-          </button>
-          <a routerLink="/workspace" class="btn-secondary hero-btn btn-elevated">
-            Open Workspace →
-          </a>
-        </div>
-
-        <div class="hero-cmd-row">
-          <button type="button" class="cmd-bar" (click)="copyInstallCmd()" title="Copy startup command">
-            <span class="cmd-bar__prefix">$</span>
-            <span>{{ installCmd }}</span>
-            <span class="hero-cmd-status">{{ copiedCmd ? 'COPIED' : 'COPY' }}</span>
-          </button>
-        </div>
-
-        <div class="hero-metrics">
-          <div class="hero-metric">
-            <span class="hero-metric__val" style="color: var(--sig-green);">0</span>
-            <span class="hero-metric__lbl">CUDA deps</span>
-          </div>
-          <div class="hero-metric">
-            <span class="hero-metric__val" style="color: var(--sig-cyan);">384d</span>
-            <span class="hero-metric__lbl">HNSW + BM25</span>
-          </div>
-          <div class="hero-metric">
-            <span class="hero-metric__val" style="color: var(--sig-indigo);">2.0</span>
-            <span class="hero-metric__lbl">MCP JSON-RPC</span>
-          </div>
-          <div class="hero-metric">
-            <span class="hero-metric__val" style="color: var(--sig-gold);">5</span>
-            <span class="hero-metric__lbl">LLM providers</span>
-          </div>
-        </div>
       </div>
 
-      <!-- Kinetic Agent Memory & Routing Core -->
-      <div class="hero-core-wrap" aria-hidden="true">
-        <div class="hero-core" [style.transform]="coreTransform">
-          <svg class="hero-core__svg" viewBox="0 0 420 420" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <circle cx="210" cy="210" r="192" stroke="rgba(246,244,242,0.08)" stroke-width="1"/>
-            <circle cx="210" cy="210" r="168" stroke="rgba(246,244,242,0.14)" stroke-width="1" stroke-dasharray="4 8"/>
-            <circle class="ring-spin-slow" cx="210" cy="210" r="146" stroke="#26F2D5" stroke-width="2" stroke-dasharray="140 780" stroke-linecap="round"/>
-            <circle class="ring-spin-rev" cx="210" cy="210" r="126" stroke="#8DFF55" stroke-width="2" stroke-dasharray="110 680" stroke-linecap="round"/>
-            <circle class="ring-spin-fast" cx="210" cy="210" r="106" stroke="#7C85FF" stroke-width="2" stroke-dasharray="85 580" stroke-linecap="round"/>
-            <circle class="ring-spin-slow" cx="210" cy="210" r="86" stroke="#FFD66A" stroke-width="1.5" stroke-dasharray="70 470" stroke-linecap="round"/>
-            <circle cx="210" cy="210" r="58" stroke="rgba(246,244,242,0.18)" stroke-width="1"/>
-            <line x1="210" y1="12" x2="210" y2="408" stroke="rgba(246,244,242,0.05)" stroke-width="1"/>
-            <line x1="12" y1="210" x2="408" y2="210" stroke="rgba(246,244,242,0.05)" stroke-width="1"/>
-            <line x1="210" y1="210" x2="210" y2="28" stroke="#FF4B4B" stroke-width="1.5" class="needle-sweep"/>
-            <circle cx="210" cy="210" r="5" fill="#FF4B4B"/>
-            <circle cx="210" cy="210" r="14" stroke="#FF4B4B" stroke-opacity="0.45" stroke-width="1"/>
-          </svg>
+      <div class="hero-dial-wrap" aria-hidden="true">
+        <canvas #dialCanvas class="hero-dial-canvas"></canvas>
+      </div>
+    </div>
 
-          <div class="core-node core-node--rag">RAG</div>
-          <div class="core-node core-node--gpu">GPU</div>
-          <div class="core-node core-node--mcp">MCP</div>
-          <div class="core-node core-node--nim">NIM</div>
-        </div>
+    <div class="hero-bottom-bar">
+      <div class="hero-cmd-cluster">
+        <button type="button" class="ui-command" (click)="copyInstallCmd()" title="Copy startup command">
+          <code>{{ installCmd }}</code>
+          <span class="ui-command__copy">{{ copiedCmd ? '✓' : '⧉' }}</span>
+        </button>
+        <button type="button" (click)="scrollToSubsystems()" class="hero-outline-btn">
+          Learn more <span aria-hidden="true">⌄</span>
+        </button>
+      </div>
+
+      <div class="hero-runtime-slot">
+        <span class="hero-runtime-label">RUNTIME ENGINE</span>
+        <a routerLink="/settings" class="hero-runtime-box">EMBEDROUTE · 384D</a>
       </div>
     </div>
   </section>
 
   <!-- ========================================================
-       STAGE 2: SPECTRUM SUBSYSTEM BENTO CARDS
+       STAGE 2: SUBSYSTEM FEATURED CARDS
        ======================================================== -->
-  <section class="subsystems-stage">
+  <section id="subsystems" class="subsystems-stage">
     <div class="stage-container">
       <div class="stage-header">
-        <div class="mono-tag mb-3">
-          <span class="mono-dot" style="--dot-color: var(--sig-red);"></span>
-          SUBSYSTEM ARCHITECTURE
-        </div>
+        <span class="mono-tag mb-3"><span class="mono-dot" style="--dot-color: var(--sig-red);"></span>Architecture</span>
         <h2 class="stage-title">Six engines. One workspace.</h2>
-        <p class="stage-subtitle">
-          Every module owns a clear boundary, a typed contract, and a dedicated runtime path.
-        </p>
+        <p class="stage-subtitle">Every layer owns a clear boundary, typed schema, and isolated runtime path.</p>
       </div>
 
       <div class="bento-grid">
@@ -125,19 +71,16 @@
 
   <!-- ========================================================
        STAGE 3: WARM STONE CONTRAST BAND (#dfd9d4)
-       Interactive Modular Stack Breakdown
        ======================================================== -->
   <section class="stone-stage">
     <div class="stage-container">
       <div class="stone-head">
-        <div class="mono-tag" style="color: rgba(44,40,37,0.68);">
+        <span class="mono-tag" style="color: rgba(44,40,37,0.68);">
           <span class="mono-dot" style="--dot-color: #2C2825;"></span>
-          MODULAR RUNTIME
-        </div>
+          Modular runtime
+        </span>
         <h2 class="stone-title">Zero bloat. Full control.</h2>
-        <p class="stone-subtitle">
-          Click any segment below to inspect how Mnemos AI replaces heavy PyTorch stacks with a lean zero-CUDA core.
-        </p>
+        <p class="stone-subtitle">Select a layer to inspect how Mnemos AI replaces heavy CUDA stacks.</p>
       </div>
 
       <div class="bundle-bar" role="tablist" aria-label="Runtime stack layers">
@@ -165,7 +108,7 @@
 
       <div class="stone-inspector">
         <div class="stone-inspector__meta">
-          <span class="mono-tag" style="color: rgba(44,40,37,0.65);">
+          <span class="mono-tag" style="color: rgba(44,40,37,0.68);">
             <span class="mono-dot" [style.--dot-color]="selectedSegment.color"></span>
             {{ selectedSegment.role }}
           </span>
@@ -178,23 +121,18 @@
   </section>
 
   <!-- ========================================================
-       STAGE 4: CTA BANNER WITH SPECTRUM EDGE BLOCKS
+       STAGE 4: CTA & PRECISION MONO FOOTER
        ======================================================== -->
   <section class="cta-stage">
     <div class="stage-container">
       <div class="cta-panel">
         <div class="cta-panel__body">
-          <div class="mono-tag mb-3">
-            <span class="mono-dot" style="--dot-color: var(--sig-green);"></span>
-            READY TO DEPLOY
-          </div>
+          <span class="mono-tag mb-3"><span class="mono-dot" style="--dot-color: var(--sig-green);"></span>Deploy locally</span>
           <h2 class="cta-panel__title">Start orchestrating.</h2>
-          <p class="cta-panel__desc">
-            Boot Postgres, Redis, EmbedRoute, FastAPI, and the Angular studio locally in one command.
-          </p>
+          <p class="cta-panel__desc">Launch Postgres, Redis, EmbedRoute, FastAPI, and the Angular studio locally.</p>
           <div class="cta-panel__actions">
             <button type="button" (click)="goToLogin()" class="btn-accent cta-btn">Create Workspace</button>
-            <a routerLink="/tools/create" class="btn-secondary cta-btn">Explore Tools &amp; MCP</a>
+            <a routerLink="/workspace" class="btn-secondary cta-btn">Open Studio</a>
           </div>
         </div>
         <div class="cta-spectrum" aria-hidden="true">
@@ -209,15 +147,12 @@
     </div>
   </section>
 
-  <!-- ========================================================
-       STAGE 5: PRECISION MONO FOOTER
-       ======================================================== -->
   <footer class="app-footer">
     <div class="stage-container">
       <div class="app-footer__grid">
         <div>
-          <app-brand-mark size="sm" variant="full"></app-brand-mark>
-          <p class="footer-note">Local-first, zero-CUDA, GPU-accelerated multi-tenant agent workspace.</p>
+          <div class="footer-wordmark"><strong>mnem</strong><span>os</span><i class="footer-dot"></i></div>
+          <p class="footer-note">Zero-CUDA, GPU-accelerated multi-tenant agent workspace.</p>
         </div>
         <div>
           <div class="app-footer__heading">Platform</div>
@@ -231,16 +166,16 @@
         <div>
           <div class="app-footer__heading">Runtime</div>
           <div class="app-footer__links">
-            <a routerLink="/settings" class="app-footer__link">API Keys &amp; EmbedRoute</a>
+            <a routerLink="/settings" class="app-footer__link">API Keys</a>
             <a routerLink="/profile" class="app-footer__link">Profile</a>
-            <a href="https://github.com/Priyanshu-Aggarwal8/EmbedRoute" target="_blank" rel="noopener" class="app-footer__link">EmbedRoute Engine</a>
+            <a href="https://github.com/Priyanshu-Aggarwal8/EmbedRoute" target="_blank" rel="noopener" class="app-footer__link">EmbedRoute</a>
           </div>
         </div>
         <div>
           <div class="app-footer__heading">Source</div>
           <div class="app-footer__links">
             <a href="https://github.com/Priyanshu-Aggarwal8/mnemos-ai" target="_blank" rel="noopener" class="app-footer__link">GitHub</a>
-            <a href="https://build.nvidia.com/settings" target="_blank" rel="noopener" class="app-footer__link">NVIDIA NIM Keys</a>
+            <a href="https://build.nvidia.com/settings" target="_blank" rel="noopener" class="app-footer__link">NVIDIA NIM</a>
           </div>
         </div>
       </div>
@@ -251,8 +186,8 @@
     </div>
   </footer>
 
-  <!-- Floating Execution Trace Scrubber (Anime.js ruler motif) -->
-  <div class="ruler-scrubber" aria-label="Execution trace scrubber">
+  <!-- Scroll-revealed floating scrubber (hidden at hero top like animejs.com) -->
+  <div class="ruler-scrubber" [class.is-visible]="showScrubber" aria-label="Execution trace scrubber">
     <div class="ruler-scrubber__labels">
       <button *ngFor="let st of traceStages; let i = index"
               type="button"
@@ -265,7 +200,7 @@
     <div class="ruler-track">
       <span *ngFor="let t of rulerTicks"
             class="ruler-tick"
-            [class.ruler-tick--major]="t % 10 === 0"></span>
+            [class.ruler-tick--major]="t % 12 === 0"></span>
       <span class="ruler-cursor" [style.left.%]="scrollProgress * 100"></span>
     </div>
   </div>

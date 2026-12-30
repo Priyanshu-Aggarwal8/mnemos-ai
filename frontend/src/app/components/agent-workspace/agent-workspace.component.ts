@@ -60,6 +60,8 @@ export class AgentWorkspaceComponent implements OnInit, OnDestroy {
   documentsPanelOpen = true;
   savedChatsPanelOpen = true;
   toolsPanelOpen = true;
+  sidebarMode: 'workspace' | 'registry' = 'workspace';
+  agentSearch = '';
 
   leftWidth = LEFT_DEFAULT;
   rightWidth = RIGHT_DEFAULT;
@@ -116,6 +118,22 @@ export class AgentWorkspaceComponent implements OnInit, OnDestroy {
 
   get selectedAgent(): AgentDefinition | undefined {
     return this.agents.find((a) => a.id === this.selectedAgentId);
+  }
+
+  get filteredAgents(): AgentDefinition[] {
+    const q = this.agentSearch.trim().toLowerCase();
+    if (!q) return this.agents;
+    return this.agents.filter(
+      (a) =>
+        a.name.toLowerCase().includes(q) ||
+        a.purpose.toLowerCase().includes(q) ||
+        (a.model_name || '').toLowerCase().includes(q)
+    );
+  }
+
+  get selectedAgentBoundToolNames(): string[] {
+    const ids = this.selectedAgent?.tool_ids || [];
+    return this.customTools.filter((t) => ids.includes(t.id)).map((t) => t.name);
   }
 
   isToolBoundToSelectedAgent(toolId: string): boolean {

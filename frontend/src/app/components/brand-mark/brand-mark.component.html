@@ -1,17 +1,7 @@
-<div class="brand-mark"
-     [class.brand-mark--xs]="size === 'xs'"
-     [class.brand-mark--sm]="size === 'sm'"
-     [class.brand-mark--md]="size === 'md'"
-     [class.brand-mark--lg]="size === 'lg'">
-  <span class="brand-mark__glyph" aria-hidden="true">
-    <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <rect x="3" y="3" width="18" height="18" rx="3" stroke="currentColor" stroke-width="2"/>
-      <path d="M7.5 16.5V7.5L12 12.5L16.5 7.5V16.5" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="square"/>
-    </svg>
-  </span>
-  <span *ngIf="variant === 'full'" class="brand-mark__word">
-    <span class="brand-mark__name">{{ brandName }}</span>
+<div class="brand-mark" [class.brand-mark--lg]="size === 'lg'">
+  <span class="brand-mark__word">
+    <span class="brand-mark__heavy">mnem</span><span class="brand-mark__light">os</span>
     <span class="brand-mark__square" aria-hidden="true"></span>
-    <span *ngIf="showTagline" class="brand-mark__tagline">{{ brandTagline }}</span>
   </span>
+  <span *ngIf="showTagline" class="brand-mark__tagline">{{ brandTagline }}</span>
 </div>
