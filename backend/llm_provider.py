@@ -219,9 +219,12 @@ class OpenAICompatibleChatModel(BaseChatModel):
             "model": self.model_name,
             "messages": _messages_to_openai(messages),
             "temperature": self.temperature,
+            "max_tokens": settings.llm_max_tokens,
         }
         if stop:
             payload["stop"] = stop
+        else:
+            payload["stop"] = ["<|endoftext|>", "<|im_end|>"]
         if self.bound_tools:
             payload["tools"] = self.bound_tools
             if kwargs.get("tool_choice"):

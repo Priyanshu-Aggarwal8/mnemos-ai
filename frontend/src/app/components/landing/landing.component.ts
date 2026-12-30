@@ -41,6 +41,17 @@ export class LandingComponent implements AfterViewInit, OnDestroy {
   @ViewChild('scrollTrack') scrollTrack?: ElementRef<HTMLElement>;
   @ViewChild('dialCanvas') dialCanvas?: ElementRef<HTMLCanvasElement>;
   @ViewChild('cadSection') cadSection?: ElementRef<HTMLElement>;
+  @ViewChild('modulesSection') modulesSection?: ElementRef<HTMLElement>;
+
+  modProgress = 0;
+  readonly modLayers = [
+    { name: 'EmbedRoute (wgpu)', spec: 'Zero CUDA', pct: 28, color: '#5865F2' },
+    { name: 'pgvector HNSW + BM25', spec: '384-dim', pct: 20, color: '#23A55A' },
+    { name: 'AST Tool Sandbox', spec: 'Isolated IPC', pct: 16, color: '#F0B232' },
+    { name: 'Redis Cancel & PubSub', spec: '<1ms flag', pct: 12, color: '#5865F2' },
+    { name: 'SHA-256 Audit Chain', spec: 'Tamper-proof', pct: 14, color: '#23A55A' },
+    { name: 'Ollama q4_k Pull', spec: 'Local LLM', pct: 10, color: '#949BA4' }
+  ];
 
   readonly brandCopyright = BRAND_COPYRIGHT;
   readonly installCmd = 'docker compose up -d';
@@ -215,6 +226,14 @@ export class LandingComponent implements AfterViewInit, OnDestroy {
     return Math.round(this.cadProgress * 100);
   }
 
+  get modVramGb(): string {
+    return (2.0 - this.modProgress * 1.15).toFixed(2);
+  }
+
+  get modBarScale(): number {
+    return Math.max(0.42, 1 - this.modProgress * 0.56);
+  }
+
   ngAfterViewInit(): void {
     this.startDialCanvas();
     this.initAnimeScrollChoreography();
@@ -222,18 +241,23 @@ export class LandingComponent implements AfterViewInit, OnDestroy {
   }
 
   private bindCadScroll(): void {
-    const updateCad = () => {
-      const el = this.cadSection?.nativeElement;
-      if (!el) return;
-      const rect = el.getBoundingClientRect();
+    const updateSections = () => {
       const vh = window.innerHeight;
-      const p = (vh - rect.top) / (rect.height + vh * 0.25);
-      this.cadProgress = Math.min(1, Math.max(0, p));
+      const cadEl = this.cadSection?.nativeElement;
+      if (cadEl) {
+        const rect = cadEl.getBoundingClientRect();
+        this.cadProgress = Math.min(1, Math.max(0, (vh - rect.top) / (rect.height + vh * 0.25)));
+      }
+      const modEl = this.modulesSection?.nativeElement;
+      if (modEl) {
+        const rect = modEl.getBoundingClientRect();
+        this.modProgress = Math.min(1, Math.max(0, (vh - rect.top) / (rect.height + vh * 0.25)));
+      }
     };
     const target = this.scrollContainer || window;
-    target.addEventListener('scroll', updateCad, { passive: true });
-    updateCad();
-    this.cadCleanup = () => target.removeEventListener('scroll', updateCad);
+    target.addEventListener('scroll', updateSections, { passive: true });
+    updateSections();
+    this.cadCleanup = () => target.removeEventListener('scroll', updateSections);
   }
 
   private cadCleanup: (() => void) | null = null;
@@ -476,29 +500,130 @@ export class LandingComponent implements AfterViewInit, OnDestroy {
       }
       ctx.globalAlpha = 1;
 
-      // Morphing dot wave (shape shifts per scroll chapter!)
-      const dots = 28;
-      const waveLeft = cx - glassR * 0.66;
-      const waveW = glassR * 1.32;
-      const phase = (t * 0.62) % 1;
-      for (let d = 0; d < dots; d++) {
-        const u = d / (dots - 1);
-        const x = waveLeft + u * waveW;
-        const springCurve = 1 - Math.exp(-5.4 * u) * Math.cos(1.6 * u);
-        const sineWave = 0.5 + 0.38 * Math.sin(u * Math.PI * 3 - t * 3.2);
-        const blend = Math.min(1, Math.max(0, Math.sin(p * Math.PI)));
-        const yNorm = springCurve * (1 - blend) + sineWave * blend;
-        const y = cy + glassR * 0.4 - yNorm * glassR * 0.68;
-        const pulse = Math.max(0, 1 - Math.abs(u - phase) * 5);
-
+      // Chapter-specific optical visualizer inside the lens (mirrors animejs.com!)
+      const ch = this.activeChapterIndex;
+      if (ch === 1) {
+        // 02 HARNESS: 3 rotating chronograph sub-dials + sweep hand
+        const dials = [
+          { dx: -44, dy: 16, lbl: 'HOOK', sp: 1.8 },
+          { dx: 44, dy: 16, lbl: 'TOOL', sp: -2.2 },
+          { dx: 0, dy: -46, lbl: 'LOOP', sp: 2.5 }
+        ];
+        for (const dl of dials) {
+          const x = cx + dl.dx;
+          const y = cy + dl.dy;
+          ctx.beginPath();
+          ctx.arc(x, y, 26, 0, Math.PI * 2);
+          ctx.strokeStyle = 'rgba(88,101,242,0.55)';
+          ctx.lineWidth = 1.4;
+          ctx.stroke();
+          const ang = -Math.PI / 2 + t * dl.sp + p * 8;
+          ctx.beginPath();
+          ctx.moveTo(x, y);
+          ctx.lineTo(x + Math.cos(ang) * 19, y + Math.sin(ang) * 19);
+          ctx.strokeStyle = '#5865F2';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+          ctx.fillStyle = '#B5BAC1';
+          ctx.font = '700 8px monospace';
+          ctx.textAlign = 'center';
+          ctx.fillText(dl.lbl, x, y + 17);
+        }
+        const sa = -Math.PI / 2 + t * 1.1 + p * Math.PI * 4;
         ctx.beginPath();
-        ctx.arc(x, y, 2.6 + pulse * 1.8, 0, Math.PI * 2);
-        ctx.fillStyle = accent;
-        ctx.shadowColor = accent;
-        ctx.shadowBlur = 4 + pulse * 14;
-        ctx.fill();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(cx + Math.cos(sa) * (glassR - 30), cy + Math.sin(sa) * (glassR - 30));
+        ctx.strokeStyle = '#F6F4F2';
+        ctx.lineWidth = 1.8;
+        ctx.stroke();
+      } else if (ch === 2) {
+        // 03 HYBRID RAG: 9x9 radial pulsing dot matrix
+        for (let r = 0; r < 9; r++) {
+          for (let c = 0; c < 9; c++) {
+            const dist = Math.hypot(r - 4, c - 4);
+            const wave = Math.sin(dist * 0.9 - t * 3.8 - p * 12);
+            const rad = 2.4 + (wave * 0.5 + 0.5) * 4.2;
+            const px = cx + (c - 4) * 21;
+            const py = cy + (r - 4) * 21;
+            ctx.beginPath();
+            ctx.arc(px, py, rad, 0, Math.PI * 2);
+            ctx.fillStyle = wave > 0.3 ? '#23A55A' : accent;
+            ctx.globalAlpha = Math.max(0.25, 1 - dist / 6.2);
+            ctx.fill();
+          }
+        }
+        ctx.globalAlpha = 1;
+      } else if (ch === 3) {
+        // 04 MCP: HUD crosshair + orbiting tool probes
+        ctx.strokeStyle = 'rgba(255,255,255,0.16)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(cx - glassR + 24, cy);
+        ctx.lineTo(cx + glassR - 24, cy);
+        ctx.moveTo(cx, cy - glassR + 24);
+        ctx.lineTo(cx, cy + glassR - 24);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(cx, cy, 86, 0, Math.PI * 2);
+        ctx.setLineDash([4, 6]);
+        ctx.strokeStyle = accent;
+        ctx.stroke();
+        ctx.setLineDash([]);
+        for (let k = 0; k < 3; k++) {
+          const ang = t * 1.4 + p * 6 + (k * Math.PI * 2) / 3;
+          const px = cx + Math.cos(ang) * 86;
+          const py = cy + Math.sin(ang) * 86;
+          ctx.beginPath();
+          ctx.arc(px, py, 8, 0, Math.PI * 2);
+          ctx.fillStyle = k === 0 ? '#23A55A' : '#5865F2';
+          ctx.shadowColor = ctx.fillStyle;
+          ctx.shadowBlur = 12;
+          ctx.fill();
+          ctx.shadowBlur = 0;
+        }
+      } else if (ch >= 4) {
+        // 05/06 GPU & DEPLOY: Concentric rotating contour arcs
+        for (let k = 0; k < 6; k++) {
+          const rr = 28 + k * 19;
+          const a0 = t * (k % 2 === 0 ? 0.9 : -0.7) + k * 0.8 + p * 4;
+          ctx.beginPath();
+          ctx.arc(cx, cy, rr, a0, a0 + Math.PI * 1.25);
+          ctx.strokeStyle = k % 2 === 0 ? '#23A55A' : '#5865F2';
+          ctx.lineWidth = k === 0 ? 3 : 1.6;
+          ctx.lineCap = 'round';
+          ctx.stroke();
+        }
+      } else {
+        // 01 CORE: Morphing spring dot waveform
+        const dots = 28;
+        const waveLeft = cx - glassR * 0.66;
+        const waveW = glassR * 1.32;
+        const phase = (t * 0.62) % 1;
+        for (let d = 0; d < dots; d++) {
+          const u = d / (dots - 1);
+          const x = waveLeft + u * waveW;
+          const springCurve = 1 - Math.exp(-5.4 * u) * Math.cos(1.6 * u);
+          const sineWave = 0.5 + 0.38 * Math.sin(u * Math.PI * 3 - t * 3.2);
+          const blend = Math.min(1, Math.max(0, Math.sin(p * Math.PI)));
+          const yNorm = springCurve * (1 - blend) + sineWave * blend;
+          const y = cy + glassR * 0.4 - yNorm * glassR * 0.68;
+          const pulse = Math.max(0, 1 - Math.abs(u - phase) * 5);
+
+          ctx.beginPath();
+          ctx.arc(x, y, 2.6 + pulse * 1.8, 0, Math.PI * 2);
+          ctx.fillStyle = accent;
+          ctx.shadowColor = accent;
+          ctx.shadowBlur = 4 + pulse * 14;
+          ctx.fill();
+        }
+        ctx.shadowBlur = 0;
       }
-      ctx.shadowBlur = 0;
+
+      // Live chapter readout inside lens bezel
+      ctx.fillStyle = 'rgba(246,244,242,0.72)';
+      ctx.font = '700 10px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(`${this.activeChapter.num} / ${this.activeChapter.label}`, cx, cy + glassR - 22);
 
       // Glass glare arc
       ctx.beginPath();

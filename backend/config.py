@@ -26,7 +26,8 @@ class Settings(BaseSettings):
     local_dev_org_name: str = "Local Dev Workspace"
     nvidia_nim_base_url: str = "https://integrate.api.nvidia.com/v1"
     ollama_base_url: str = "http://127.0.0.1:11434/v1"
-    llm_timeout_seconds: float = 60.0
+    llm_timeout_seconds: float = 120.0
+    llm_max_tokens: int = 192
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 

@@ -21,14 +21,24 @@
       <!-- CHAPTER 01: HERO -->
       <div class="chapter ch-hero">
         <div class="hero-copy">
+          <div class="hero-eyebrow hero-in">
+            <span class="hero-eyebrow__dot"></span>
+            <span>ZERO-CUDA · SHA-256 HARNESS · MCP 2.0</span>
+          </div>
           <h1 class="hero-title hero-in">
             Agent engine<br />
             for local<br />
             GPUs.
           </h1>
           <p class="hero-sub hero-in">
-            Fast, zero-CUDA, multi-tenant workspace to orchestrate hybrid RAG, sandboxed tools, and MCP servers.
+            Fast, zero-CUDA, multi-tenant workspace with visual graph builder, lifecycle hooks, hybrid RAG, MCP registry, and tamper-proof audit chains.
           </p>
+          <div class="hero-metrics hero-in">
+            <div><strong>6</strong><span>Chapters</span></div>
+            <div><strong>384d</strong><span>Embeddings</span></div>
+            <div><strong>0</strong><span>API Keys</span></div>
+            <div><strong>SHA-256</strong><span>Audit Chain</span></div>
+          </div>
         </div>
       </div>
 
@@ -230,6 +240,44 @@ POST /webhooks/&#123;id&#125;  # X-Mnemos-Signature</code></pre>
         <div class="cad-track">
           <div class="cad-track__bar"><span [style.width.%]="cadProgress * 100"></span></div>
           <span class="cad-track__pct">{{ cadPct }}%</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- EXPLODED MODULAR ZERO-CUDA RUNTIME STACK (Shrinking VRAM Footprint) -->
+  <section #modulesSection class="mod-band">
+    <div class="mod-wrap">
+      <div class="mod-copy">
+        <span class="mono-tag" style="color: #5865F2;"><span class="mono-dot" style="--dot-color: #23A55A;"></span>Modular Zero-CUDA Stack</span>
+        <h2 class="mod-title">A lightweight and modular runtime.</h2>
+        <p class="mod-sub">Run multi-tenant hybrid RAG, AST sandboxing, visual graph execution, and quantized open-source LLMs even on 2 GB laptop GPUs via WebGPU/Vulkan and Ollama.</p>
+
+        <div class="mod-meter">
+          <div class="mod-meter__top">
+            <span>ACTIVE VRAM FOOTPRINT</span>
+            <strong>{{ modVramGb }} GB</strong>
+          </div>
+          <div class="mod-meter__bar">
+            <span *ngFor="let m of modLayers" [style.width.%]="m.pct * modBarScale" [style.background]="m.color"></span>
+          </div>
+          <div class="mod-legend">
+            <div *ngFor="let m of modLayers" class="mod-legend__item">
+              <span class="mod-legend__name"><i [style.background]="m.color"></i>{{ m.name }}</span>
+              <span class="mod-legend__kb">{{ m.spec }}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="mod-stack" aria-hidden="true">
+        <div *ngFor="let m of modLayers; let i = index"
+             class="mod-layer"
+             [style.borderColor]="m.color"
+             [style.zIndex]="modLayers.length - i"
+             [style.transform]="'translateY(' + ((i - 2.5) * (18 + modProgress * 36)) + 'px) perspective(900px) rotateX(' + (50 - modProgress * 16) + 'deg)'">
+          <strong>{{ m.name }}</strong>
+          <span [style.background]="m.color">{{ m.spec }}</span>
         </div>
       </div>
     </div>

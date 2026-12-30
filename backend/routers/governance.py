@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import Any
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -271,9 +272,13 @@ async def load_embedroute_model(
 
     # Pick preferred weight file matching precision if available
     prec = payload.precision.lower().strip()
-    candidates = sorted(list(target_dir.rglob("*.onnx")) + list(target_dir.rglob("*.gguf")))
+    candidates = sorted(
+        list(target_dir.rglob("*.safetensors"))
+        + list(target_dir.rglob("*.onnx"))
+        + list(target_dir.rglob("*.gguf"))
+    )
     if not candidates:
-        raise HTTPException(status_code=400, detail=f"No .onnx or .gguf weight file found inside '{model_id}'.")
+        raise HTTPException(status_code=400, detail=f"No .safetensors, .onnx, or .gguf weight file found inside '{model_id}'.")
 
     chosen = next(
         (p for p in candidates if prec in p.name.lower()),
@@ -284,7 +289,9 @@ async def load_embedroute_model(
     )
     cfg = next((p for p in target_dir.rglob("config.json")), None)
 
-    spec: dict[str, str] = {"id": model_id, "model_path": str(chosen)}
+    spec: dict[str, Any] = {"id": model_id, "model_path": str(chosen)}
+    if prec in ("f32", "f16", "f16_hw", "i8", "i4", "q4_k"):
+        spec["precision"] = prec
     if vocab:
         spec["vocab_path"] = str(vocab)
     if cfg:
