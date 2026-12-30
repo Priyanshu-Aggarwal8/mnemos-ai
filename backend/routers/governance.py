@@ -203,7 +203,7 @@ class EmbedRouteLoadRequest(BaseModel):
 @router.post("/ollama/pull")
 async def pull_ollama_model(
     payload: OllamaPullRequest,
-    current_user: models.User = Depends(require_organization),
+    current_user: models.User = Depends(require_role("owner", "admin")),
 ):
     """Pull a quantized open-source model into the local Ollama runtime."""
     model_name = payload.model.strip()
@@ -255,7 +255,7 @@ async def list_embedroute_local_models(
 @router.post("/embedroute/load")
 async def load_embedroute_model(
     payload: EmbedRouteLoadRequest,
-    current_user: models.User = Depends(require_organization),
+    current_user: models.User = Depends(require_role("owner", "admin")),
 ):
     """Hot-load a local model folder into EmbedRoute with the requested precision hint."""
     if not settings.embedroute_url:

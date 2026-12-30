@@ -156,7 +156,12 @@ async def run_agent(
             )
         )
         await db.commit()
-    elif existing_session.org_id == current_user.org_id and existing_session.title in ("", "New Session"):
+    elif existing_session.org_id != current_user.org_id:
+        raise HTTPException(
+            status_code=403,
+            detail="Session belongs to another organization.",
+        )
+    elif existing_session.title in ("", "New Session"):
         existing_session.title = (request.prompt or "New Session").strip().replace("\n", " ")[:48] or "New Session"
         await db.commit()
 
@@ -175,6 +180,7 @@ async def run_agent(
             json.dumps({"task_id": task.id, "org_id": str(current_user.org_id)}),
             ex=WS_TICKET_TTL_SECONDS,
         )
+        await redis_client.set(f"task_org:{task.id}", str(current_user.org_id), ex=3600)
     finally:
         await redis_client.aclose()
 
@@ -216,6 +222,13 @@ async def cancel_agent_task(
 ):
     redis_client = aioredis.from_url(settings.redis_url)
     try:
+        raw_owner = await redis_client.get(f"task_org:{task_id}")
+        owner_org = raw_owner.decode("utf-8") if isinstance(raw_owner, bytes) else raw_owner
+        if not owner_org or owner_org != str(current_user.org_id):
+            raise HTTPException(
+                status_code=404,
+                detail="Task not found or does not belong to your organization.",
+            )
         await redis_client.set(f"cancel_{task_id}", "1", ex=300)
         await redis_client.publish(
             f"channel_{task_id}",

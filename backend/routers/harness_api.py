@@ -97,6 +97,11 @@ async def create_session(
             "title": existing.title,
         }
 
+    if payload.agent_id:
+        agent = await db.get(models.AgentDefinition, payload.agent_id)
+        if not agent or agent.org_id != current_user.org_id:
+            raise HTTPException(status_code=404, detail="Agent not found in your organization.")
+
     session = models.ChatSession(
         id=sid,
         org_id=current_user.org_id,
@@ -588,6 +593,13 @@ async def receive_webhook(
         session_id=session_id,
         agent_id=str(trig.agent_id),
     )
+    import redis.asyncio as aioredis
+    from config import settings
+    r_cli = aioredis.from_url(settings.redis_url)
+    try:
+        await r_cli.set(f"task_org:{task.id}", str(trig.org_id), ex=3600)
+    finally:
+        await r_cli.aclose()
     trig.last_run_at = datetime.now(timezone.utc)
     await db.commit()
 

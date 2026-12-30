@@ -191,7 +191,10 @@ def _persist_run_and_messages(
                     """
                     INSERT INTO chat_sessions (id, org_id, agent_id, title)
                     VALUES (%s, %s, %s, %s)
-                    ON CONFLICT (id) DO UPDATE SET updated_at = NOW(), agent_id = COALESCE(EXCLUDED.agent_id, chat_sessions.agent_id)
+                    ON CONFLICT (id) DO UPDATE
+                      SET updated_at = NOW(),
+                          agent_id = COALESCE(EXCLUDED.agent_id, chat_sessions.agent_id)
+                      WHERE chat_sessions.org_id = EXCLUDED.org_id
                     """,
                     (session_id, org_id, agent_id, title),
                 )
