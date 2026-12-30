@@ -91,9 +91,20 @@
 
 .mcp-search-form {
   display: flex;
+  align-items: center;
   gap: 0.5rem;
-  flex: 1 1 24rem;
+  width: 100%;
   max-width: 34rem;
+  flex: 0 0 auto;
+
+  @media (min-width: 960px) {
+    flex: 1 1 22rem;
+  }
+
+  .input-field,
+  button {
+    height: 2.5rem;
+  }
 }
 
 .mcp-filters {
