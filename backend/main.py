@@ -1,8 +1,11 @@
 from contextlib import asynccontextmanager
+import httpx
+import redis.asyncio as aioredis
 from fastapi import FastAPI
+from config import settings
 from database import engine, Base
 import models
-from routers import organizations, agents, documents, tools, users, chats, mcp
+from routers import organizations, agents, documents, tools, users, chats, mcp, governance
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 
@@ -50,6 +53,9 @@ async def lifespan(app: FastAPI):
                 AND data_type = 'character varying'
             ) THEN
                 ALTER TABLE custom_tools
+                ALTER COLUMN requires_approval DROP DEFAULT;
+
+                ALTER TABLE custom_tools
                 ALTER COLUMN requires_approval TYPE BOOLEAN
                 USING (
                     CASE
@@ -69,6 +75,35 @@ async def lifespan(app: FastAPI):
         await conn.execute(text(
             "CREATE INDEX IF NOT EXISTS idx_document_chunks_embedding_hnsw "
             "ON document_chunks USING hnsw (embedding vector_cosine_ops)"
+        ))
+
+        # Full-text GIN index for hybrid BM25 + dense vector RAG
+        await conn.execute(text(
+            "CREATE INDEX IF NOT EXISTS idx_document_chunks_fts "
+            "ON document_chunks USING gin (to_tsvector('english', content))"
+        ))
+
+        # Local-first multi-provider & governance columns for existing DBs
+        await conn.execute(text(
+            "ALTER TABLE users ADD COLUMN IF NOT EXISTS role VARCHAR NOT NULL DEFAULT 'owner'"
+        ))
+        await conn.execute(text(
+            "ALTER TABLE custom_tools ADD COLUMN IF NOT EXISTS runtime VARCHAR NOT NULL DEFAULT 'cpu_sandbox'"
+        ))
+        await conn.execute(text(
+            "ALTER TABLE agent_definitions ADD COLUMN IF NOT EXISTS provider VARCHAR NOT NULL DEFAULT 'google'"
+        ))
+        await conn.execute(text(
+            "ALTER TABLE agent_definitions ADD COLUMN IF NOT EXISTS base_url VARCHAR"
+        ))
+
+        # Allow one secret per (org_id, provider) instead of single secret per org
+        await conn.execute(text(
+            "ALTER TABLE organization_secrets DROP CONSTRAINT IF EXISTS organization_secrets_org_id_key"
+        ))
+        await conn.execute(text(
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_org_secrets_org_provider "
+            "ON organization_secrets (org_id, provider)"
         ))
 
     yield
@@ -100,10 +135,42 @@ app.include_router(tools.router)
 app.include_router(users.router)
 app.include_router(chats.router)
 app.include_router(mcp.router)
+app.include_router(governance.router)
 
 @app.get("/health")
 async def health_check():
+    db_status = "ok"
+    redis_status = "ok"
+    embedroute_status = "disabled"
+
+    try:
+        async with engine.connect() as conn:
+            await conn.execute(text("SELECT 1"))
+    except Exception as exc:
+        db_status = f"error: {type(exc).__name__}"
+
+    try:
+        r = aioredis.from_url(settings.redis_url)
+        try:
+            await r.ping()
+        finally:
+            await r.aclose()
+    except Exception as exc:
+        redis_status = f"error: {type(exc).__name__}"
+
+    if settings.embedroute_url:
+        try:
+            async with httpx.AsyncClient(timeout=2.0) as client:
+                resp = await client.get(f"{settings.embedroute_url.rstrip('/')}/v1/models")
+                embedroute_status = "online" if resp.status_code == 200 else f"http_{resp.status_code}"
+        except Exception as exc:
+            embedroute_status = f"offline: {type(exc).__name__}"
+
+    overall = "ok" if db_status == "ok" and redis_status == "ok" else "degraded"
     return {
-        "status": "ok",
-        "message": "API Gateway and Database connected."
+        "status": overall,
+        "database": db_status,
+        "redis": redis_status,
+        "embedroute": embedroute_status,
+        "message": "API Gateway health check complete.",
     }

@@ -20,6 +20,9 @@ class Settings(BaseSettings):
     embedroute_rerank_top_n: int = 3
     embedroute_routing_enabled: bool = False
     embedroute_gateway_enabled: bool = False
+    nvidia_nim_base_url: str = "https://integrate.api.nvidia.com/v1"
+    ollama_base_url: str = "http://127.0.0.1:11434/v1"
+    llm_timeout_seconds: float = 60.0
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 

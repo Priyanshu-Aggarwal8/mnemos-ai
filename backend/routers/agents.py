@@ -39,7 +39,9 @@ def _agent_to_response(
         name=agent.name,
         purpose=agent.purpose,
         system_prompt=agent.system_prompt,
+        provider=agent.provider or "google",
         model_name=agent.model_name,
+        base_url=agent.base_url,
         tool_ids=tool_ids,
         mcp_server_ids=mcp_server_ids or [],
         created_at=agent.created_at,
@@ -57,7 +59,9 @@ async def create_agent_definition(
         name=agent.name.strip(),
         purpose=agent.purpose.strip(),
         system_prompt=agent.system_prompt.strip(),
+        provider=(agent.provider or "google").lower().strip(),
         model_name=agent.model_name.strip() or "gemini-2.5-flash",
+        base_url=agent.base_url.strip() if agent.base_url else None,
     )
     db.add(db_agent)
     await db.flush()
@@ -275,7 +279,9 @@ async def update_agent_definition(
     agent.name = agent_data.name.strip()
     agent.purpose = agent_data.purpose.strip()
     agent.system_prompt = agent_data.system_prompt.strip()
+    agent.provider = (agent_data.provider or "google").lower().strip()
     agent.model_name = agent_data.model_name.strip() or "gemini-2.5-flash"
+    agent.base_url = agent_data.base_url.strip() if agent_data.base_url else None
 
     await sync_agent_tool_bindings(
         db, agent.id, current_user.org_id, agent_data.tool_ids

@@ -39,6 +39,7 @@ class CustomToolCreate(BaseModel):
     description: str
     python_code: str
     test_input: str = "sandbox-test"
+    runtime: str = "cpu_sandbox"
 
 
 class ToolSandboxTestRequest(BaseModel):
@@ -77,6 +78,7 @@ class CustomToolResponse(BaseModel):
     risk_tier: str = "unknown"
     sandbox_status: str = "pending"
     requires_approval: bool = False
+    runtime: str = "cpu_sandbox"
     sandbox_report: Optional[str] = None
     bound_agents: List[BoundAgentSummary] = []
 
@@ -92,7 +94,9 @@ class AgentDefinitionCreate(BaseModel):
     name: str
     purpose: str
     system_prompt: str
+    provider: str = "google"
     model_name: str = "gemini-2.5-flash"
+    base_url: Optional[str] = None
     tool_ids: List[UUID] = []
     mcp_server_ids: List[UUID] = []
 
@@ -101,7 +105,9 @@ class AgentDefinitionResponse(BaseModel):
     name: str
     purpose: str
     system_prompt: str
+    provider: str = "google"
     model_name: str
+    base_url: Optional[str] = None
     tool_ids: List[UUID] = []
     mcp_server_ids: List[UUID] = []
     created_at: datetime

@@ -11,6 +11,7 @@ import models
 import schemas
 from security import get_current_user, require_organization
 from auth_utils import encrypt_api_key
+from audit import record_audit_event
 
 router = APIRouter(prefix="/organizations", tags=["Organizations"])
 
@@ -45,7 +46,17 @@ async def create_organization(
     db.add(new_org)
 
     current_user.org_id = new_org.id
+    current_user.role = "owner"
     db.add(current_user)
+    await record_audit_event(
+        db,
+        org_id=new_org.id,
+        user_uid=current_user.uid,
+        action="organization.created",
+        target_type="organization",
+        target_id=str(new_org.id),
+        metadata={"name": new_org.name},
+    )
 
     await db.commit()
     return {
@@ -99,7 +110,16 @@ async def join_organization(
         raise HTTPException(status_code=403, detail="Invalid organization invite code.")
 
     current_user.org_id = org.id
+    current_user.role = "member"
     db.add(current_user)
+    await record_audit_event(
+        db,
+        org_id=org.id,
+        user_uid=current_user.uid,
+        action="organization.joined",
+        target_type="organization",
+        target_id=str(org.id),
+    )
     await db.commit()
 
     return {"message": f"Successfully joined {org.name}", "org_id": str(org.id)}
@@ -126,13 +146,21 @@ async def add_secret(
     )
 
     db.add(new_secret)
+    await record_audit_event(
+        db,
+        org_id=current_user.org_id,
+        user_uid=current_user.uid,
+        action="secret.created",
+        target_type="secret",
+        metadata={"provider": secret_data.provider, "key_preview": preview},
+    )
     try:
         await db.commit()
     except IntegrityError:
         await db.rollback()
         raise HTTPException(
             status_code=409,
-            detail="An API key already exists for this organization. Update or delete it first.",
+            detail=f"An API key for provider '{secret_data.provider}' already exists. Update or delete it first.",
         )
 
     return {"message": "Key securely stored.", "key_preview": preview}

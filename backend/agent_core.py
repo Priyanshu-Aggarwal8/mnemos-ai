@@ -7,13 +7,13 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-from langchain_google_genai import ChatGoogleGenerativeAI
 from langgraph.prebuilt import create_react_agent
 from langgraph.checkpoint.postgres import PostgresSaver
 from langchain_core.tools import tool, StructuredTool
 from auth_utils import decrypt_api_key
 from config import settings
 from embedding_client import embed_query, rerank_documents, route_prompt
+from llm_provider import build_chat_model
 from mcp_client import McpClientError, build_mcp_client
 from tool_sandbox import execute_tool_safely
 from tool_approval import request_tool_approval
@@ -24,23 +24,24 @@ sync_db_url = settings.database_url.replace("+asyncpg", "")
 _checkpointer_initialized = False
 
 
-def _load_agent_config(org_id: str, agent_id: str | None) -> tuple[str, str, str]:
-    """Returns (system_prompt, model_name, agent_purpose)."""
+def _load_agent_config(org_id: str, agent_id: str | None) -> tuple[str, str, str, str, str | None]:
+    """Returns (system_prompt, model_name, agent_purpose, provider, base_url)."""
     default_system = (
         "You are a helpful enterprise AI assistant. Use available tools and "
         "company documents to answer questions accurately and concisely."
     )
     default_model = "gemini-2.5-flash"
     default_purpose = "General assistant"
+    default_provider = "google"
 
     if not agent_id:
-        return default_system, default_model, default_purpose
+        return default_system, default_model, default_purpose, default_provider, None
 
     with psycopg.connect(sync_db_url) as conn:
         with conn.cursor() as cur:
             cur.execute(
                 """
-                SELECT system_prompt, model_name, purpose
+                SELECT system_prompt, model_name, purpose, provider, base_url
                 FROM agent_definitions
                 WHERE id = %s AND org_id = %s
                 """,
@@ -48,9 +49,43 @@ def _load_agent_config(org_id: str, agent_id: str | None) -> tuple[str, str, str
             )
             row = cur.fetchone()
             if row:
-                return row[0] or default_system, row[1] or default_model, row[2] or default_purpose
+                return (
+                    row[0] or default_system,
+                    row[1] or default_model,
+                    row[2] or default_purpose,
+                    (row[3] or default_provider).lower().strip(),
+                    row[4],
+                )
 
-    return default_system, default_model, default_purpose
+    return default_system, default_model, default_purpose, default_provider, None
+
+
+def reciprocal_rank_fusion(
+    dense_rows: list[tuple[str, str, str]],
+    lexical_rows: list[tuple[str, str, str]],
+    *,
+    k: int = 60,
+) -> list[dict[str, object]]:
+    """Merge dense and BM25/FTS candidate lists via Reciprocal Rank Fusion.
+
+    Each row tuple is `(chunk_id, filename, content)`.
+    """
+    fused: dict[str, dict[str, object]] = {}
+    for rank, (chunk_id, filename, content) in enumerate(dense_rows, start=1):
+        entry = fused.setdefault(
+            str(chunk_id),
+            {"id": str(chunk_id), "filename": filename, "content": content, "rrf": 0.0},
+        )
+        entry["rrf"] = float(entry["rrf"]) + 1.0 / (k + rank)
+
+    for rank, (chunk_id, filename, content) in enumerate(lexical_rows, start=1):
+        entry = fused.setdefault(
+            str(chunk_id),
+            {"id": str(chunk_id), "filename": filename, "content": content, "rrf": 0.0},
+        )
+        entry["rrf"] = float(entry["rrf"]) + 1.0 / (k + rank)
+
+    return sorted(fused.values(), key=lambda item: float(item["rrf"]), reverse=True)
 
 
 def _requires_approval_flag(value: object) -> bool:
@@ -62,20 +97,26 @@ def _requires_approval_flag(value: object) -> bool:
 def run_agent_workflow(
     prompt: str,
     task_id: str,
-    api_key: str,
+    api_key: str | None,
     session_id: str,
     org_id: str,
     agent_id: str | None = None,
 ):
-    system_prompt, model_name, agent_purpose = _load_agent_config(org_id, agent_id)
+    system_prompt, model_name, agent_purpose, provider, base_url = _load_agent_config(org_id, agent_id)
     full_system = f"{system_prompt}\n\nAgent purpose: {agent_purpose}"
 
-    llm = ChatGoogleGenerativeAI(model=model_name, temperature=0, api_key=api_key)
+    llm = build_chat_model(
+        provider=provider,
+        model_name=model_name,
+        api_key=api_key,
+        base_url=base_url,
+        temperature=0,
+    )
     channel_name = f"channel_{task_id}"
 
     @tool
     def search_company_documents(query: str) -> str:
-        """Search the company's private uploaded documents. Use this whenever the user asks about specific company knowledge, files, or reports."""
+        """Search the company's private uploaded documents using hybrid dense + lexical RAG. Use this whenever the user asks about specific company knowledge, files, or reports."""
         if settings.require_rag_approval:
             _, approved = request_tool_approval(
                 task_id=task_id,
@@ -92,14 +133,14 @@ def run_agent_workflow(
         query_vector = embed_query(query, tenant_id=org_id)
         vector_str = f"[{','.join(map(str, query_vector))}]"
         use_rerank = bool(settings.embedroute_url and settings.embedroute_rerank_enabled)
-        candidate_limit = max(3, settings.embedroute_rerank_candidates) if use_rerank else 3
+        candidate_limit = max(6, settings.embedroute_rerank_candidates) if use_rerank else 6
         top_n = max(1, settings.embedroute_rerank_top_n)
 
         with psycopg.connect(sync_db_url, autocommit=True) as conn:
             with conn.cursor() as cur:
                 cur.execute(
                     """
-                    SELECT content
+                    SELECT id::text, filename, content
                     FROM document_chunks
                     WHERE org_id = %s
                     ORDER BY embedding <=> %s::vector
@@ -107,16 +148,57 @@ def run_agent_workflow(
                     """,
                     (org_id, vector_str, candidate_limit),
                 )
-                results = cur.fetchall()
-                if not results:
-                    return "No relevant documents found for this query."
-                docs = [r[0] for r in results]
-                if use_rerank and len(docs) > 1:
-                    ranked = rerank_documents(query, docs, top_n=top_n, tenant_id=org_id)
-                    selected = [docs[idx] for idx, _score in ranked]
-                else:
-                    selected = docs[:top_n]
-                return "\n\n---\n\n".join(selected)
+                dense_rows = cur.fetchall()
+
+                cur.execute(
+                    """
+                    SELECT id::text, filename, content
+                    FROM document_chunks
+                    WHERE org_id = %s
+                      AND to_tsvector('english', content) @@ plainto_tsquery('english', %s)
+                    ORDER BY ts_rank_cd(to_tsvector('english', content), plainto_tsquery('english', %s)) DESC
+                    LIMIT %s
+                    """,
+                    (org_id, query, query, candidate_limit),
+                )
+                lexical_rows = cur.fetchall()
+
+        fused = reciprocal_rank_fusion(dense_rows, lexical_rows)
+        if not fused:
+            return "No relevant documents found for this query."
+
+        docs = [str(item["content"]) for item in fused]
+        if use_rerank and len(docs) > 1:
+            ranked = rerank_documents(query, docs, top_n=top_n, tenant_id=org_id)
+            selected = [(fused[idx], score) for idx, score in ranked]
+        else:
+            selected = [(item, float(item["rrf"])) for item in fused[:top_n]]
+
+        citations = [
+            {
+                "chunk_id": item["id"],
+                "filename": item["filename"],
+                "score": round(score, 4),
+            }
+            for item, score in selected
+        ]
+        redis_client.publish(
+            channel_name,
+            json.dumps(
+                {
+                    "status": "processing",
+                    "step": "citations",
+                    "message": f"Retrieved {len(citations)} cited chunk(s).",
+                    "citations": citations,
+                }
+            ),
+        )
+
+        formatted_chunks = [
+            f"[Source: {item['filename']} | chunk={str(item['id'])[:8]} | score={score:.4f}]\n{item['content']}"
+            for item, score in selected
+        ]
+        return "\n\n---\n\n".join(formatted_chunks)
 
     tools = [search_company_documents]
 

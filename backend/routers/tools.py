@@ -27,6 +27,7 @@ def _tool_to_response(tool: models.CustomTool, bound_agents: list[models.AgentDe
         risk_tier=tool.risk_tier or "unknown",
         sandbox_status=tool.sandbox_status or "pending",
         requires_approval=_tool_requires_approval(tool),
+        runtime=tool.runtime or "cpu_sandbox",
         sandbox_report=tool.sandbox_report,
         bound_agents=[
             schemas.BoundAgentSummary(id=a.id, name=a.name) for a in bound_agents
@@ -78,11 +79,16 @@ async def create_custom_tool(
             },
         )
 
+    runtime = (tool.runtime or "cpu_sandbox").lower().strip()
+    if runtime not in {"cpu_sandbox", "gpu_worker"}:
+        raise HTTPException(status_code=400, detail="runtime must be 'cpu_sandbox' or 'gpu_worker'.")
+
     db_tool = models.CustomTool(
         org_id=current_user.org_id,
         name=tool.name.replace(" ", "_").lower(),
         description=tool.description,
         python_code=tool.python_code,
+        runtime=runtime,
     )
     _apply_sandbox_metadata(db_tool, report)
     db.add(db_tool)
@@ -150,9 +156,14 @@ async def update_custom_tool(
             },
         )
 
+    runtime = (tool_data.runtime or "cpu_sandbox").lower().strip()
+    if runtime not in {"cpu_sandbox", "gpu_worker"}:
+        raise HTTPException(status_code=400, detail="runtime must be 'cpu_sandbox' or 'gpu_worker'.")
+
     tool.name = tool_data.name.replace(" ", "_").lower()
     tool.description = tool_data.description
     tool.python_code = tool_data.python_code
+    tool.runtime = runtime
     _apply_sandbox_metadata(tool, report)
 
     await db.commit()

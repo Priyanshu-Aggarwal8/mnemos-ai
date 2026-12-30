@@ -2,10 +2,15 @@ FROM python:3.12-slim
 
 WORKDIR /app
 
-COPY requirements.txt .
+ARG INSTALL_LOCAL_EMBEDDINGS=false
 
-RUN pip install --no-cache-dir --upgrade pip
-RUN pip install --no-cache-dir -r requirements.txt
+COPY requirements-core.txt requirements-local-embeddings.txt ./
+
+RUN pip install --no-cache-dir --upgrade pip && \
+    pip install --no-cache-dir -r requirements-core.txt && \
+    if [ "$INSTALL_LOCAL_EMBEDDINGS" = "true" ]; then \
+      pip install --no-cache-dir -r requirements-local-embeddings.txt; \
+    fi
 
 COPY . .
 

@@ -30,8 +30,8 @@ class OrganizationSecret(Base):
     __tablename__ = "organization_secrets"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    org_id = Column(UUID(as_uuid=True), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, unique=True)
-    provider = Column(String, nullable=False) 
+    org_id = Column(UUID(as_uuid=True), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False)
+    provider = Column(String, nullable=False)
     encrypted_key = Column(String, nullable=False)
     key_preview = Column(String, nullable=False)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
@@ -64,6 +64,7 @@ class CustomTool(Base):
     sandbox_status = Column(String, nullable=False, default="pending")
     sandbox_report = Column(Text, nullable=True)
     requires_approval = Column(Boolean, nullable=False, default=False)
+    runtime = Column(String, nullable=False, default="cpu_sandbox")
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
     organization = relationship("Organization")
@@ -90,7 +91,9 @@ class AgentDefinition(Base):
     name = Column(String, nullable=False)
     purpose = Column(String, nullable=False)
     system_prompt = Column(Text, nullable=False)
+    provider = Column(String, nullable=False, default="google")
     model_name = Column(String, nullable=False, default="gemini-2.5-flash")
+    base_url = Column(String, nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
     organization = relationship("Organization", back_populates="agents")
@@ -147,10 +150,56 @@ class User(Base):
     email = Column(String, unique=True, index=True, nullable=False)
     
     org_id = Column(UUID(as_uuid=True), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=True)
-    
+    role = Column(String, nullable=False, default="owner")
+
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
     organization = relationship("Organization")
+
+
+class AuditLog(Base):
+    __tablename__ = "audit_logs"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    org_id = Column(UUID(as_uuid=True), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_uid = Column(String, nullable=True)
+    action = Column(String, nullable=False)
+    target_type = Column(String, nullable=False)
+    target_id = Column(String, nullable=True)
+    metadata_json = Column(Text, nullable=True, default="{}")
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+
+class UsageLedger(Base):
+    __tablename__ = "usage_ledger"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    org_id = Column(UUID(as_uuid=True), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)
+    agent_id = Column(UUID(as_uuid=True), ForeignKey("agent_definitions.id", ondelete="SET NULL"), nullable=True)
+    task_id = Column(String, nullable=True)
+    provider = Column(String, nullable=False, default="google")
+    model_name = Column(String, nullable=False, default="gemini-2.5-flash")
+    latency_ms = Column(String, nullable=True)
+    prompt_chars = Column(String, nullable=True)
+    completion_chars = Column(String, nullable=True)
+    status = Column(String, nullable=False, default="completed")
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+
+class PendingApproval(Base):
+    __tablename__ = "pending_approvals"
+
+    id = Column(String, primary_key=True)
+    org_id = Column(UUID(as_uuid=True), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)
+    task_id = Column(String, nullable=False)
+    tool_name = Column(String, nullable=False)
+    tool_id = Column(String, nullable=False)
+    risk_tier = Column(String, nullable=False, default="sensitive")
+    args_preview = Column(Text, nullable=True)
+    status = Column(String, nullable=False, default="pending")
+    decided_by = Column(String, nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    decided_at = Column(DateTime(timezone=True), nullable=True)
 
 
 class SavedChat(Base):

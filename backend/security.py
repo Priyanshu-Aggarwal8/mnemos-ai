@@ -58,3 +58,19 @@ async def require_organization(current_user: models.User = Depends(get_current_u
             detail="You must create or join a workspace to perform this action."
         )
     return current_user
+
+
+def require_role(*allowed_roles: str):
+    """Gatekeeper 3: Verifies RBAC role within the organization."""
+    allowed = {r.lower() for r in allowed_roles}
+
+    async def _checker(current_user: models.User = Depends(require_organization)):
+        user_role = (current_user.role or "member").lower()
+        if user_role not in allowed:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=f"Insufficient role '{user_role}'. Required: {sorted(allowed)}.",
+            )
+        return current_user
+
+    return _checker
