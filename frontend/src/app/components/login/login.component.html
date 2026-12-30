@@ -66,6 +66,10 @@
           {{ errorMessage }}
         </div>
 
+        <div *ngIf="infoMessage" class="alert-success p-3 rounded text-xs font-mono" role="status">
+          {{ infoMessage }}
+        </div>
+
         <button
           type="submit"
           [disabled]="isLoading || !email || !password"
@@ -76,6 +80,24 @@
             <span class="login-submit__spinner" aria-hidden="true"></span>
             Processing...
           </span>
+        </button>
+
+        <button
+          type="button"
+          (click)="onGoogleSignIn()"
+          [disabled]="isLoading"
+          class="btn-secondary w-full py-2.5 px-4"
+        >
+          Continue with Google
+        </button>
+
+        <button
+          *ngIf="!isRegistering"
+          type="button"
+          (click)="onForgotPassword()"
+          class="login-toggle text-center"
+        >
+          Forgot password?
         </button>
       </form>
 

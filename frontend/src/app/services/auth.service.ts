@@ -1,5 +1,14 @@
 import { Injectable, inject } from '@angular/core';
-import { Auth, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, user } from '@angular/fire/auth';
+import {
+  Auth,
+  GoogleAuthProvider,
+  signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
+  signInWithPopup,
+  sendPasswordResetEmail,
+  signOut,
+  user
+} from '@angular/fire/auth';
 import { from, Observable, BehaviorSubject, of } from 'rxjs';
 
 @Injectable({
@@ -21,6 +30,17 @@ export class AuthService {
   register(email: string, pass: string) {
     if (!this.auth) return from(Promise.reject(new Error('Firebase Auth not configured')));
     return from(createUserWithEmailAndPassword(this.auth, email, pass));
+  }
+
+  loginWithGoogle() {
+    if (!this.auth) return from(Promise.reject(new Error('Firebase Auth not configured')));
+    const provider = new GoogleAuthProvider();
+    return from(signInWithPopup(this.auth, provider));
+  }
+
+  resetPassword(email: string) {
+    if (!this.auth) return from(Promise.reject(new Error('Firebase Auth not configured')));
+    return from(sendPasswordResetEmail(this.auth, email));
   }
 
   logout() {

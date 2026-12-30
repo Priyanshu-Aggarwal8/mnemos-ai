@@ -19,6 +19,7 @@ export class LoginComponent implements OnInit {
   password = '';
   isRegistering = false;
   errorMessage = '';
+  infoMessage = '';
   isLoading = false;
   darkMode = false;
 
@@ -36,40 +37,41 @@ export class LoginComponent implements OnInit {
     this.darkMode = this.theme.isDark;
   }
 
+  private syncAndRedirect() {
+    this.api.syncUser().subscribe({
+      next: (res: any) => {
+        if (res.org_id) {
+          this.auth.setOrgId(res.org_id);
+          this.router.navigate(['/workspace']);
+        } else {
+          this.router.navigate(['/onboarding']);
+        }
+        this.isLoading = false;
+      },
+      error: (err) => {
+        console.error(err);
+        this.errorMessage = 'Database sync failed. Check backend console.';
+        this.isLoading = false;
+      }
+    });
+  }
+
   onSubmit() {
     if (!this.email || !this.password) return;
-    
+
     this.isLoading = true;
     this.errorMessage = '';
-    
-    const authAction = this.isRegistering 
-      ? this.auth.register(this.email, this.password) 
+    this.infoMessage = '';
+
+    const authAction = this.isRegistering
+      ? this.auth.register(this.email, this.password)
       : this.auth.login(this.email, this.password);
 
     authAction.subscribe({
-      next: () => {
-        this.api.syncUser().subscribe({
-          next: (res: any) => {
-            if (res.org_id) {
-              // User has an organization, set it and go to workspace
-              this.auth.setOrgId(res.org_id);
-              this.router.navigate(['/workspace']);
-            } else {
-              // User has no organization, redirect to onboarding
-              this.router.navigate(['/onboarding']);
-            }
-            this.isLoading = false;
-          },
-          error: (err) => {
-            console.error(err);
-            this.errorMessage = 'Database sync failed. Check backend console.';
-            this.isLoading = false;
-          }
-        });
-      },
+      next: () => this.syncAndRedirect(),
       error: (err) => {
         if (err.code === 'auth/invalid-credential') {
-          this.errorMessage = 'Invalid email or password.';
+          this.errorMessage = 'Invalid email or password. If you signed up with Google, click Continue with Google below.';
         } else if (err.code === 'auth/email-already-in-use') {
           this.errorMessage = 'An account with this email already exists.';
         } else {
@@ -80,8 +82,39 @@ export class LoginComponent implements OnInit {
     });
   }
 
+  onGoogleSignIn() {
+    this.isLoading = true;
+    this.errorMessage = '';
+    this.infoMessage = '';
+    this.auth.loginWithGoogle().subscribe({
+      next: () => this.syncAndRedirect(),
+      error: (err) => {
+        this.errorMessage = err.message || 'Google sign-in failed.';
+        this.isLoading = false;
+      }
+    });
+  }
+
+  onForgotPassword() {
+    if (!this.email.trim()) {
+      this.errorMessage = 'Enter your email address first, then click Forgot password.';
+      return;
+    }
+    this.errorMessage = '';
+    this.infoMessage = '';
+    this.auth.resetPassword(this.email.trim()).subscribe({
+      next: () => {
+        this.infoMessage = `Password reset email sent to ${this.email.trim()}.`;
+      },
+      error: (err) => {
+        this.errorMessage = err.message || 'Could not send reset email.';
+      }
+    });
+  }
+
   toggleMode() {
     this.isRegistering = !this.isRegistering;
     this.errorMessage = '';
+    this.infoMessage = '';
   }
 }
