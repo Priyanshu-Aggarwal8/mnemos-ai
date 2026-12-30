@@ -93,7 +93,7 @@
   font: 600 0.66rem/1 var(--font-mono); cursor: pointer;
   &:hover, &.is-on { background: var(--bg-surface); color: var(--text-primary); }
 }
-.sess-status { display: inline-flex; align-items: center; gap: 0.38rem; padding: 0.26rem 0.6rem; border-radius: 999px; background: var(--bg-main); font: 700 0.6rem/1 var(--font-mono); letter-spacing: 0.05em; color: var(--text-muted); i { width: 6px; height: 6px; border-radius: 999px; background: var(--text-muted); } &[data-state='running'] { color: var(--brand); i { background: var(--brand); animation: wbPulse 1s ease infinite; } } &[data-state='approval'] { color: var(--warning); i { background: var(--warning); animation: wbPulse 700ms ease infinite; } } &[data-state='done'] { color: var(--success); i { background: #23A55A; } } &[data-state='error'] { color: var(--danger); i { background: #DA373C; } } }
+.sess-status { display: inline-flex; align-items: center; gap: 0.38rem; padding: 0.26rem 0.6rem; border-radius: 999px; background: var(--bg-main); font: 700 0.6rem/1 var(--font-mono); letter-spacing: 0.05em; color: var(--text-muted); i { width: 6px; height: 6px; border-radius: 999px; background: var(--text-muted); } &[data-state='idle'], &[data-state='done'] { color: var(--success); i { background: #23A55A; box-shadow: 0 0 0 3px rgba(35, 165, 90, 0.2); } } &[data-state='running'] { color: var(--brand); i { background: var(--brand); animation: wbPulse 1s ease infinite; } } &[data-state='approval'] { color: var(--warning); i { background: var(--warning); animation: wbPulse 700ms ease infinite; } } &[data-state='error'] { color: var(--danger); i { background: #DA373C; } } }
 
 /* Slim Execution Pipeline Strip */
 .sess-trace {

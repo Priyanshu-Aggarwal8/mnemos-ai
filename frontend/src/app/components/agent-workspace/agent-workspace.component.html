@@ -51,6 +51,21 @@
         </div>
 
         <div class="wb-ch">
+          <button type="button" class="wb-ch__hd" (click)="savedSnapshotsOpen = !savedSnapshotsOpen">
+            Saved Chats <span class="wb-ch__cnt">{{ savedChats.length }}</span>
+          </button>
+          <div class="wb-fold" [class.is-open]="savedSnapshotsOpen">
+            <ul class="wb-ch__ul">
+              <li *ngIf="savedChats.length === 0" class="wb-empty">No saved snapshots</li>
+              <li *ngFor="let c of savedChats" class="wb-row">
+                <button type="button" class="wb-it truncate" (click)="loadSavedChat(c)" [title]="c.title">{{ c.title }}</button>
+                <button type="button" class="wb-del" (click)="deleteSavedChat(c)" title="Delete snapshot" aria-label="Delete saved chat">×</button>
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="wb-ch">
           <button type="button" class="wb-ch__hd" (click)="documentsPanelOpen = !documentsPanelOpen">
             Knowledge PDFs <span class="wb-ch__cnt">{{ documents.length }}</span>
           </button>

@@ -71,6 +71,7 @@ export class AgentWorkspaceComponent implements OnInit, OnDestroy {
 
   documentsPanelOpen = true;
   savedChatsPanelOpen = true;
+  savedSnapshotsOpen = true;
   toolsPanelOpen = true;
   showSpecDrawer = false;
   sidebarMode: 'workspace' | 'registry' = 'workspace';
