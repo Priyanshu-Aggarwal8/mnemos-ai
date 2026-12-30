@@ -53,14 +53,22 @@
       </aside>
 
       <!-- CENTER INTERACTIVE SVG BÉZIER CANVAS -->
-      <section class="ab-canvas-wrap" (click)="connectingFromId = null">
-        <div class="ab-canvas-hint" *ngIf="connectingFromId">Click any target node's left port to connect wire…</div>
+      <section #canvasWrap class="ab-canvas-wrap" (click)="cancelConnect()" (mousemove)="onCanvasMouseMove($event)" (mouseup)="onCanvasMouseUp()">
+        <div class="ab-canvas-hint" *ngIf="connectingFromId">
+          Wire armed from <strong>{{ nodeLabelById(connectingFromId) }}</strong> — click or drop on any node to connect (Esc to cancel)
+        </div>
         <div class="ab-canvas">
           <svg class="ab-edges" aria-hidden="true">
-            <path *ngFor="let e of edges"
-                  [attr.d]="edgePath(e)"
-                  class="ab-edge"
-                  (click)="removeEdge(e.id)" />
+            <g *ngFor="let e of edges" class="ab-edge-group" (click)="removeEdge(e.id, $event)">
+              <path [attr.d]="edgePath(e)" class="ab-edge-hit" />
+              <path [attr.d]="edgePath(e)" class="ab-edge" />
+              <g class="ab-edge-del" [attr.transform]="'translate(' + edgeMid(e).x + ',' + edgeMid(e).y + ')'">
+                <circle r="9" />
+                <text text-anchor="middle" dominant-baseline="central">×</text>
+              </g>
+            </g>
+            <!-- Live rubber-band wire preview while connecting -->
+            <path *ngIf="connectingFromId && tempWirePath" [attr.d]="tempWirePath" class="ab-edge-temp" />
           </svg>
 
           <div *ngFor="let node of nodes"
@@ -68,114 +76,211 @@
                [attr.data-kind]="node.kind"
                [attr.data-live]="nodeLiveStatus[node.id] || null"
                [class.is-sel]="selectedNodeId === node.id"
+               [class.is-wire-target]="connectingFromId && connectingFromId !== node.id"
                [style.left.px]="node.x"
                [style.top.px]="node.y"
-               (mousedown)="startDrag(node, $event)">
-            <button *ngIf="node.kind !== 'trigger'" type="button" class="g-port g-port--in" title="Connect input" (click)="finishConnect(node.id, $event)"></button>
+               (mousedown)="startDrag(node, $event)"
+               (mouseup)="finishConnect(node.id, $event)"
+               (click)="onNodeClick(node, $event)">
+            <button *ngIf="node.kind !== 'trigger'"
+                    type="button"
+                    class="g-port g-port--in"
+                    title="Connect input here"
+                    (mousedown)="$event.stopPropagation()"
+                    (mouseup)="finishConnect(node.id, $event)"
+                    (click)="finishConnect(node.id, $event)"></button>
             <div class="g-node__top">
               <span class="g-node__kind">{{ node.kind }}</span>
-              <button *ngIf="node.kind !== 'trigger'" type="button" class="g-del" title="Remove node" (click)="removeNode(node.id)">×</button>
+              <button *ngIf="node.kind !== 'trigger'" type="button" class="g-del" title="Remove node" (click)="removeNode(node.id, $event)">×</button>
             </div>
             <div class="g-node__title truncate">{{ node.label }}</div>
             <div class="g-node__sub truncate">{{ node.sub }}</div>
-            <button type="button" class="g-port g-port--out" [class.is-armed]="connectingFromId === node.id" title="Connect output" (click)="startConnect(node.id, $event)"></button>
+            <button type="button"
+                    class="g-port g-port--out"
+                    [class.is-armed]="connectingFromId === node.id"
+                    title="Drag or click to wire to another node"
+                    (mousedown)="startConnect(node.id, $event)"
+                    (click)="onOutPortClick(node.id, $event)"></button>
           </div>
         </div>
       </section>
 
-      <!-- RIGHT INSPECTOR & HARNESS CONFIG -->
-      <aside class="wb-panel ab-inspector space-y-4">
-        <div class="flex items-center justify-between gap-2 pb-2 border-b border-theme">
-          <span class="mono-tag"><span class="mono-dot"></span>Inspector</span>
-          <a routerLink="/runs" class="text-xs link-accent font-mono">View Runs →</a>
+      <!-- RIGHT INSPECTOR: NODE CONFIG + AGENT SETTINGS -->
+      <aside class="wb-panel ab-inspector space-y-3.5">
+        <div class="ab-insp-tabs" role="tablist">
+          <button type="button" [class.is-on]="inspectorTab === 'node'" (click)="inspectorTab = 'node'" [disabled]="!selectedNode">Node</button>
+          <button type="button" [class.is-on]="inspectorTab === 'agent'" (click)="inspectorTab = 'agent'">Agent</button>
+          <a routerLink="/runs" class="ml-auto text-[0.68rem] link-accent font-mono">Runs →</a>
         </div>
 
-        <div>
-          <label class="field-lbl">Agent Name</label>
-          <input type="text" [(ngModel)]="agentName" (ngModelChange)="syncCoreNodeLabels()" placeholder="e.g., Research Analyst…" class="input-field" />
-        </div>
+        <!-- SELECTED NODE INSPECTOR -->
+        <ng-container *ngIf="inspectorTab === 'node' && selectedNode as sn">
+          <div class="ab-node-banner" [attr.data-kind]="sn.kind">
+            <span class="g-node__kind">{{ sn.kind }} node</span>
+            <button *ngIf="sn.kind !== 'trigger'" type="button" class="text-[0.66rem] text-danger font-mono hover:underline" (click)="removeNode(sn.id)">Remove</button>
+          </div>
 
-        <div>
-          <label class="field-lbl">Purpose</label>
-          <input type="text" [(ngModel)]="agentPurpose" placeholder="What does this agent handle?" class="input-field" />
-        </div>
-
-        <div class="grid grid-cols-1 gap-3">
           <div>
-            <label class="field-lbl">Open-Source Provider</label>
-            <select [(ngModel)]="provider" (ngModelChange)="onProviderChange()" class="select-field text-sm">
-              <option *ngFor="let p of providerOptions" [value]="p.id">{{ p.label }}</option>
-            </select>
+            <label class="field-lbl">Node Label</label>
+            <input type="text" [(ngModel)]="sn.label" class="input-field text-xs py-1.5" />
           </div>
           <div>
-            <label class="field-lbl">Model</label>
-            <select [(ngModel)]="modelName" (ngModelChange)="syncCoreNodeLabels()" class="select-field text-sm">
-              <option *ngFor="let m of modelOptions" [value]="m">{{ m }}</option>
+            <label class="field-lbl">Subtitle / Hint</label>
+            <input type="text" [(ngModel)]="sn.sub" class="input-field text-xs py-1.5" />
+          </div>
+
+          <!-- Per-kind configuration -->
+          <div *ngIf="sn.kind === 'tool'" class="ab-section space-y-2">
+            <label class="field-lbl">Bound Python Tool</label>
+            <select [(ngModel)]="sn.refId" (ngModelChange)="bindNodeTool(sn, $event)" class="select-field text-xs py-1.5">
+              <option value="">Select tool…</option>
+              <option *ngFor="let t of availableTools" [value]="t.id">{{ t.name }} ({{ t.runtime || 'cpu' }})</option>
+            </select>
+            <a routerLink="/tools/create" class="text-[0.68rem] link-accent font-mono inline-block">Manage Python Tools →</a>
+          </div>
+
+          <div *ngIf="sn.kind === 'mcp'" class="ab-section space-y-2">
+            <label class="field-lbl">Bound MCP Server</label>
+            <select [(ngModel)]="sn.refId" (ngModelChange)="bindNodeMcp(sn, $event)" class="select-field text-xs py-1.5">
+              <option value="">Select server…</option>
+              <option *ngFor="let s of availableMcpServers" [value]="s.id">{{ s.name }} ({{ s.discovered_tools.length }} tools)</option>
+            </select>
+            <a routerLink="/mcp" class="text-[0.68rem] link-accent font-mono inline-block">Discover MCP Servers →</a>
+          </div>
+
+          <div *ngIf="sn.kind === 'skill'" class="ab-section space-y-2">
+            <label class="field-lbl">Progressive Skill</label>
+            <select [(ngModel)]="sn.refId" (ngModelChange)="bindNodeSkill(sn, $event)" class="select-field text-xs py-1.5">
+              <option value="">Auto-match all org skills</option>
+              <option *ngFor="let sk of availableSkills" [value]="sk.id">{{ sk.name }}</option>
             </select>
           </div>
-        </div>
 
-        <div>
-          <label class="field-lbl">System Prompt</label>
-          <textarea [(ngModel)]="systemPrompt" rows="4" class="textarea-field text-xs"></textarea>
-        </div>
+          <div *ngIf="sn.kind === 'hook'" class="ab-section space-y-2">
+            <label class="field-lbl">Hook Lifecycle Event</label>
+            <select [ngModel]="nodeConfigVal(sn, 'event', 'before_model')" (ngModelChange)="setNodeConfig(sn, 'event', $event)" class="select-field text-xs py-1.5">
+              <option value="before_agent">before_agent</option>
+              <option value="before_model">before_model</option>
+              <option value="after_model">after_model</option>
+            </select>
+          </div>
 
-        <!-- Harness Loop Guard Controls -->
-        <div class="ab-section">
-          <div class="field-lbl">Harness Loop Guard</div>
-          <div class="grid grid-cols-2 gap-2">
+          <div *ngIf="sn.kind === 'rag'" class="ab-section space-y-2">
+            <label class="field-lbl">RAG Candidates (top_k)</label>
+            <input type="number" min="1" max="20" [ngModel]="nodeConfigVal(sn, 'top_k', 3)" (ngModelChange)="setNodeConfig(sn, 'top_k', $event)" class="input-field text-xs py-1.5" />
+          </div>
+
+          <div *ngIf="sn.kind === 'router'" class="ab-section space-y-2">
+            <label class="field-lbl">Branch Condition / Keyword</label>
+            <input type="text" [ngModel]="nodeConfigVal(sn, 'condition', '')" (ngModelChange)="setNodeConfig(sn, 'condition', $event)" placeholder="e.g., invoice, urgent, math" class="input-field text-xs py-1.5" />
+          </div>
+
+          <div *ngIf="sn.kind === 'loop'" class="ab-section space-y-2">
+            <div class="field-lbl">Harness Loop Guard</div>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="text-[0.65rem] muted font-mono">Mode</label>
+                <select [(ngModel)]="loopMode" (ngModelChange)="syncCoreNodeLabels()" class="select-field text-xs py-1.5">
+                  <option value="react">react</option>
+                  <option value="plan_execute">plan_execute</option>
+                  <option value="reflect">reflect</option>
+                </select>
+              </div>
+              <div>
+                <label class="text-[0.65rem] muted font-mono">Max Steps</label>
+                <input type="number" min="1" max="30" [(ngModel)]="maxIterations" (ngModelChange)="syncCoreNodeLabels()" class="input-field text-xs py-1.5" />
+              </div>
+              <div>
+                <label class="text-[0.65rem] muted font-mono">Max Tools</label>
+                <input type="number" min="0" max="50" [(ngModel)]="maxToolCalls" class="input-field text-xs py-1.5" />
+              </div>
+              <div>
+                <label class="text-[0.65rem] muted font-mono">Doom Cap</label>
+                <input type="number" min="2" max="10" [(ngModel)]="doomLoopThreshold" class="input-field text-xs py-1.5" />
+              </div>
+            </div>
+          </div>
+
+          <div *ngIf="sn.kind === 'agent'" class="ab-section space-y-2">
+            <button type="button" (click)="inspectorTab = 'agent'" class="btn-secondary w-full py-1.5 text-xs">Edit Model &amp; System Prompt →</button>
+          </div>
+
+          <!-- Connections list with quick connect & disconnect -->
+          <div class="ab-section space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="field-lbl mb-0">Wires ({{ edgesForNode(sn.id).length }})</span>
+              <button type="button" (click)="startConnect(sn.id, $event)" class="text-[0.66rem] link-accent font-mono">+ Wire out</button>
+            </div>
+            <div *ngIf="edgesForNode(sn.id).length === 0" class="text-[0.68rem] muted font-mono">No connections yet.</div>
+            <div *ngFor="let e of edgesForNode(sn.id)" class="ab-wire-row">
+              <span class="truncate font-mono text-[0.66rem]">
+                {{ e.from === sn.id ? '→ ' + nodeLabelById(e.to) : '← ' + nodeLabelById(e.from) }}
+              </span>
+              <button type="button" (click)="removeEdge(e.id, $event)" class="g-del" title="Disconnect wire">×</button>
+            </div>
+          </div>
+        </ng-container>
+
+        <!-- GLOBAL AGENT SETTINGS TAB -->
+        <ng-container *ngIf="inspectorTab === 'agent' || !selectedNode">
+          <div>
+            <label class="field-lbl">Agent Name</label>
+            <input type="text" [(ngModel)]="agentName" (ngModelChange)="syncCoreNodeLabels()" placeholder="e.g., Research Analyst…" class="input-field" />
+          </div>
+
+          <div>
+            <label class="field-lbl">Purpose</label>
+            <input type="text" [(ngModel)]="agentPurpose" placeholder="What does this agent handle?" class="input-field" />
+          </div>
+
+          <div class="grid grid-cols-1 gap-3">
             <div>
-              <label class="text-[0.65rem] muted font-mono">Mode</label>
-              <select [(ngModel)]="loopMode" (ngModelChange)="syncCoreNodeLabels()" class="select-field text-xs py-1.5">
-                <option value="react">react</option>
-                <option value="plan_execute">plan_execute</option>
-                <option value="reflect">reflect</option>
+              <label class="field-lbl">Open-Source Provider</label>
+              <select [(ngModel)]="provider" (ngModelChange)="onProviderChange()" class="select-field text-sm">
+                <option *ngFor="let p of providerOptions" [value]="p.id">{{ p.label }}</option>
               </select>
             </div>
             <div>
-              <label class="text-[0.65rem] muted font-mono">Max Steps</label>
-              <input type="number" min="1" max="30" [(ngModel)]="maxIterations" (ngModelChange)="syncCoreNodeLabels()" class="input-field text-xs py-1.5" />
-            </div>
-            <div>
-              <label class="text-[0.65rem] muted font-mono">Max Tools</label>
-              <input type="number" min="0" max="50" [(ngModel)]="maxToolCalls" class="input-field text-xs py-1.5" />
-            </div>
-            <div>
-              <label class="text-[0.65rem] muted font-mono">Doom Threshold</label>
-              <input type="number" min="2" max="10" [(ngModel)]="doomLoopThreshold" class="input-field text-xs py-1.5" />
+              <label class="field-lbl">Model</label>
+              <select [(ngModel)]="modelName" (ngModelChange)="syncCoreNodeLabels()" class="select-field text-sm">
+                <option *ngFor="let m of modelOptions" [value]="m">{{ m }}</option>
+              </select>
             </div>
           </div>
-        </div>
 
-        <!-- Attach Tools -->
-        <div class="ab-section">
-          <div class="flex items-center justify-between mb-1.5">
-            <span class="field-lbl mb-0">Tools ({{ selectedToolIds.length }})</span>
-            <a routerLink="/tools/create" class="text-[0.68rem] link-accent font-mono">Manage</a>
+          <div>
+            <label class="field-lbl">System Prompt</label>
+            <textarea [(ngModel)]="systemPrompt" rows="4" class="textarea-field text-xs"></textarea>
           </div>
-          <div *ngIf="availableTools.length === 0" class="text-xs muted font-mono">No tools created.</div>
-          <label *ngFor="let tool of availableTools" class="ab-check">
-            <input type="checkbox" [checked]="isToolSelected(tool.id)" (change)="toggleTool(tool.id)" />
-            <span class="truncate">{{ tool.name }}</span>
-          </label>
-        </div>
 
-        <!-- Attach MCP Servers -->
-        <div class="ab-section">
-          <div class="flex items-center justify-between mb-1.5">
-            <span class="field-lbl mb-0">MCP ({{ selectedMcpServerIds.length }})</span>
-            <a routerLink="/mcp" class="text-[0.68rem] link-accent font-mono">Discover</a>
+          <div class="ab-section">
+            <div class="flex items-center justify-between mb-1.5">
+              <span class="field-lbl mb-0">Tools ({{ selectedToolIds.length }})</span>
+              <a routerLink="/tools/create" class="text-[0.68rem] link-accent font-mono">Manage</a>
+            </div>
+            <div *ngIf="availableTools.length === 0" class="text-xs muted font-mono">No tools created.</div>
+            <label *ngFor="let tool of availableTools" class="ab-check">
+              <input type="checkbox" [checked]="isToolSelected(tool.id)" (change)="toggleTool(tool.id)" />
+              <span class="truncate">{{ tool.name }}</span>
+            </label>
           </div>
-          <div *ngIf="availableMcpServers.length === 0" class="text-xs muted font-mono">No MCP servers registered.</div>
-          <label *ngFor="let server of availableMcpServers" class="ab-check">
-            <input type="checkbox" [checked]="isMcpSelected(server.id)" (change)="toggleMcpServer(server.id)" />
-            <span class="truncate">{{ server.name }}</span>
-          </label>
-        </div>
 
-        <p class="text-[0.68rem] muted font-mono">
-          Active org skills: {{ availableSkills.length }} · hooks: {{ availableHooks.length }}
-        </p>
+          <div class="ab-section">
+            <div class="flex items-center justify-between mb-1.5">
+              <span class="field-lbl mb-0">MCP ({{ selectedMcpServerIds.length }})</span>
+              <a routerLink="/mcp" class="text-[0.68rem] link-accent font-mono">Discover</a>
+            </div>
+            <div *ngIf="availableMcpServers.length === 0" class="text-xs muted font-mono">No MCP servers registered.</div>
+            <label *ngFor="let server of availableMcpServers" class="ab-check">
+              <input type="checkbox" [checked]="isMcpSelected(server.id)" (change)="toggleMcpServer(server.id)" />
+              <span class="truncate">{{ server.name }}</span>
+            </label>
+          </div>
+
+          <p class="text-[0.68rem] muted font-mono">
+            Active org skills: {{ availableSkills.length }} · hooks: {{ availableHooks.length }}
+          </p>
+        </ng-container>
       </aside>
     </div>
 

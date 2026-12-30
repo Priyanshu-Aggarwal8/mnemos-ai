@@ -1,4 +1,4 @@
-import { Component, HostListener, OnDestroy, OnInit } from '@angular/core';
+import { Component, ElementRef, HostListener, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -20,17 +20,22 @@ export type NodeKind = 'trigger' | 'agent' | 'rag' | 'skill' | 'tool' | 'mcp' | 
 export interface GraphNode {
   id: string;
   kind: NodeKind;
+  type?: NodeKind;
   label: string;
   sub: string;
   x: number;
   y: number;
   refId?: string;
+  config?: Record<string, any>;
 }
 
 export interface GraphEdge {
   id: string;
   from: string;
   to: string;
+  source?: string;
+  target?: string;
+  condition?: string;
 }
 
 const NODE_W = 168;
@@ -44,7 +49,15 @@ const NODE_H = 70;
   styleUrl: './create-agent.component.scss'
 })
 export class CreateAgentComponent implements OnInit, OnDestroy {
+  @ViewChild('canvasWrap') canvasWrap?: ElementRef<HTMLElement>;
+
   viewMode: 'canvas' | 'roster' = 'canvas';
+  inspectorTab: 'node' | 'agent' = 'node';
+
+  // Live rubber-band wire pointer coordinates (canvas-local)
+  private wireCursorX = 0;
+  private wireCursorY = 0;
+  private isWireDragging = false;
 
   // Live Canvas Test Run state
   testRunPrompt = 'Hello, summarize your capabilities briefly.';
@@ -200,53 +213,206 @@ export class CreateAgentComponent implements OnInit, OnDestroy {
     this.selectedNodeId = id;
   }
 
-  removeNode(nodeId: string): void {
+  removeNode(nodeId: string, event?: MouseEvent): void {
+    event?.stopPropagation();
     if (nodeId === 'n-trigger') return;
     this.nodes = this.nodes.filter((n) => n.id !== nodeId);
     this.edges = this.edges.filter((e) => e.from !== nodeId && e.to !== nodeId);
-    if (this.selectedNodeId === nodeId) this.selectedNodeId = null;
+    if (this.selectedNodeId === nodeId) {
+      this.selectedNodeId = null;
+      this.inspectorTab = 'agent';
+    }
+    if (this.connectingFromId === nodeId) this.connectingFromId = null;
   }
 
-  removeEdge(edgeId: string): void {
+  removeEdge(edgeId: string, event?: MouseEvent): void {
+    event?.stopPropagation();
     this.edges = this.edges.filter((e) => e.id !== edgeId);
+  }
+
+  private canvasPoint(event: MouseEvent): { x: number; y: number } {
+    const wrap = this.canvasWrap?.nativeElement;
+    if (!wrap) return { x: event.clientX, y: event.clientY };
+    const rect = wrap.getBoundingClientRect();
+    return {
+      x: event.clientX - rect.left + wrap.scrollLeft,
+      y: event.clientY - rect.top + wrap.scrollTop
+    };
   }
 
   startConnect(nodeId: string, event: MouseEvent): void {
     event.stopPropagation();
-    this.connectingFromId = this.connectingFromId === nodeId ? null : nodeId;
+    event.preventDefault();
+    this.connectingFromId = nodeId;
+    this.isWireDragging = true;
+    const pt = this.canvasPoint(event);
+    this.wireCursorX = pt.x;
+    this.wireCursorY = pt.y;
+  }
+
+  onOutPortClick(nodeId: string, event: MouseEvent): void {
+    event.stopPropagation();
+    // Keep wire armed for click-then-click workflow if not already finishing
+    if (!this.connectingFromId) {
+      this.connectingFromId = nodeId;
+      const node = this.nodes.find((n) => n.id === nodeId);
+      if (node) {
+        this.wireCursorX = node.x + NODE_W + 40;
+        this.wireCursorY = node.y + NODE_H / 2;
+      }
+    }
+  }
+
+  cancelConnect(): void {
+    this.connectingFromId = null;
+    this.isWireDragging = false;
+  }
+
+  onNodeClick(node: GraphNode, event: MouseEvent): void {
+    event.stopPropagation();
+    if (this.connectingFromId && this.connectingFromId !== node.id) {
+      this.finishConnect(node.id, event);
+      return;
+    }
+    this.selectedNodeId = node.id;
+    this.inspectorTab = 'node';
   }
 
   finishConnect(targetId: string, event: MouseEvent): void {
     event.stopPropagation();
     if (!this.connectingFromId || this.connectingFromId === targetId) {
-      this.connectingFromId = null;
+      this.isWireDragging = false;
       return;
     }
     const exists = this.edges.some((e) => e.from === this.connectingFromId && e.to === targetId);
     if (!exists) {
-      this.edges = [...this.edges, { id: `e-${Date.now().toString(36)}`, from: this.connectingFromId, to: targetId }];
+      this.edges = [
+        ...this.edges,
+        {
+          id: `e-${Date.now().toString(36)}`,
+          from: this.connectingFromId,
+          to: targetId,
+          source: this.connectingFromId,
+          target: targetId
+        }
+      ];
+      this.toast.push(`Connected ${this.nodeLabelById(this.connectingFromId)} → ${this.nodeLabelById(targetId)}`, 'success');
     }
     this.connectingFromId = null;
+    this.isWireDragging = false;
   }
 
   startDrag(node: GraphNode, event: MouseEvent): void {
     if ((event.target as HTMLElement).closest('.g-port, .g-del')) return;
+    event.stopPropagation();
+    if (this.connectingFromId && this.connectingFromId !== node.id) {
+      return;
+    }
+    const pt = this.canvasPoint(event);
     this.draggingNode = node;
     this.selectedNodeId = node.id;
-    this.dragOffsetX = event.clientX - node.x;
-    this.dragOffsetY = event.clientY - node.y;
+    this.inspectorTab = 'node';
+    this.dragOffsetX = pt.x - node.x;
+    this.dragOffsetY = pt.y - node.y;
+  }
+
+  onCanvasMouseMove(event: MouseEvent): void {
+    if (this.connectingFromId) {
+      const pt = this.canvasPoint(event);
+      this.wireCursorX = pt.x;
+      this.wireCursorY = pt.y;
+    }
+  }
+
+  onCanvasMouseUp(): void {
+    if (this.isWireDragging) {
+      // Allow clicking target node after releasing if dropped on empty canvas
+      this.isWireDragging = false;
+    }
   }
 
   @HostListener('window:mousemove', ['$event'])
   onWindowMouseMove(event: MouseEvent): void {
     if (!this.draggingNode) return;
-    this.draggingNode.x = Math.max(12, event.clientX - this.dragOffsetX);
-    this.draggingNode.y = Math.max(12, event.clientY - this.dragOffsetY);
+    const pt = this.canvasPoint(event);
+    this.draggingNode.x = Math.max(12, Math.round(pt.x - this.dragOffsetX));
+    this.draggingNode.y = Math.max(12, Math.round(pt.y - this.dragOffsetY));
   }
 
   @HostListener('window:mouseup')
   onWindowMouseUp(): void {
     this.draggingNode = null;
+  }
+
+  @HostListener('document:keydown.escape')
+  onEscapeKey(): void {
+    if (this.connectingFromId) this.cancelConnect();
+  }
+
+  get tempWirePath(): string {
+    if (!this.connectingFromId) return '';
+    const a = this.nodes.find((n) => n.id === this.connectingFromId);
+    if (!a) return '';
+    const x1 = a.x + NODE_W;
+    const y1 = a.y + NODE_H / 2;
+    const x2 = this.wireCursorX;
+    const y2 = this.wireCursorY;
+    const dx = Math.max(40, Math.abs(x2 - x1) * 0.45);
+    return `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`;
+  }
+
+  edgeMid(edge: GraphEdge): { x: number; y: number } {
+    const a = this.nodes.find((n) => n.id === edge.from);
+    const b = this.nodes.find((n) => n.id === edge.to);
+    if (!a || !b) return { x: 0, y: 0 };
+    return { x: (a.x + NODE_W + b.x) / 2, y: (a.y + b.y + NODE_H) / 2 };
+  }
+
+  edgesForNode(nodeId: string): GraphEdge[] {
+    return this.edges.filter((e) => e.from === nodeId || e.to === nodeId);
+  }
+
+  nodeLabelById(id: string): string {
+    return this.nodes.find((n) => n.id === id)?.label || id;
+  }
+
+  nodeConfigVal(node: GraphNode, key: string, fallback: any): any {
+    return node.config?.[key] ?? fallback;
+  }
+
+  setNodeConfig(node: GraphNode, key: string, val: any): void {
+    node.config = { ...(node.config || {}), [key]: val };
+    if (key === 'event') node.sub = String(val);
+    if (key === 'top_k') node.sub = `top_k=${val}`;
+    if (key === 'condition') node.sub = val ? `if: ${val}` : 'Intent branch';
+  }
+
+  bindNodeTool(node: GraphNode, toolId: string): void {
+    const tool = this.availableTools.find((t) => t.id === toolId);
+    if (tool) {
+      node.label = tool.name;
+      node.sub = tool.runtime || 'cpu_sandbox';
+      if (!this.selectedToolIds.includes(tool.id)) {
+        this.selectedToolIds = [...this.selectedToolIds, tool.id];
+      }
+    }
+  }
+
+  bindNodeMcp(node: GraphNode, serverId: string): void {
+    const srv = this.availableMcpServers.find((s) => s.id === serverId);
+    if (srv) {
+      node.label = srv.name;
+      node.sub = `${srv.discovered_tools.length} tool(s)`;
+      if (!this.selectedMcpServerIds.includes(srv.id)) {
+        this.selectedMcpServerIds = [...this.selectedMcpServerIds, srv.id];
+      }
+    }
+  }
+
+  bindNodeSkill(node: GraphNode, skillId: string): void {
+    const sk = this.availableSkills.find((s) => s.id === skillId);
+    node.label = sk ? sk.name : 'Skill Pack';
+    node.sub = sk ? (sk.trigger_keywords || 'Progressive MD') : 'Auto-match all';
   }
 
   autoLayout(): void {
@@ -259,7 +425,7 @@ export class CreateAgentComponent implements OnInit, OnDestroy {
     columns.forEach((kinds, colIdx) => {
       const colNodes = this.nodes.filter((n) => kinds.includes(n.kind));
       colNodes.forEach((n, rowIdx) => {
-        n.x = 24 + colIdx * 200;
+        n.x = 24 + colIdx * 204;
         n.y = 60 + rowIdx * 98;
       });
     });
@@ -269,12 +435,16 @@ export class CreateAgentComponent implements OnInit, OnDestroy {
     const a = this.nodes.find((n) => n.id === edge.from);
     const b = this.nodes.find((n) => n.id === edge.to);
     if (!a || !b) return '';
-    const x1 = a.x + NODE_W;
+    // Smart curve direction: support backward/vertical wiring cleanly!
+    const backward = b.x < a.x + 20;
+    const x1 = backward ? a.x : a.x + NODE_W;
     const y1 = a.y + NODE_H / 2;
-    const x2 = b.x;
+    const x2 = backward ? b.x + NODE_W : b.x;
     const y2 = b.y + NODE_H / 2;
-    const dx = Math.max(54, Math.abs(x2 - x1) * 0.5);
-    return `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`;
+    const dx = Math.max(48, Math.abs(x2 - x1) * 0.45);
+    const c1x = backward ? x1 - dx : x1 + dx;
+    const c2x = backward ? x2 + dx : x2 - dx;
+    return `M ${x1} ${y1} C ${c1x} ${y1}, ${c2x} ${y2}, ${x2} ${y2}`;
   }
 
   loadAgents(): void {
@@ -402,7 +572,19 @@ export class CreateAgentComponent implements OnInit, OnDestroy {
       return;
     }
     this.syncCoreNodeLabels();
-    const graphJson = JSON.stringify({ version: 1, nodes: this.nodes, edges: this.edges });
+    const normalizedNodes = this.nodes.map((n) => ({
+      ...n,
+      type: n.kind,
+      config: n.kind === 'loop'
+        ? { ...(n.config || {}), loop_mode: this.loopMode, max_iterations: Number(this.maxIterations), max_tool_calls: Number(this.maxToolCalls), doom_loop_threshold: Number(this.doomLoopThreshold) }
+        : (n.config || {})
+    }));
+    const normalizedEdges = this.edges.map((e) => ({
+      ...e,
+      source: e.from,
+      target: e.to
+    }));
+    const graphJson = JSON.stringify({ version: 2, nodes: normalizedNodes, edges: normalizedEdges });
     const harnessConfigJson = JSON.stringify({
       loop_mode: this.loopMode,
       max_iterations: Number(this.maxIterations),

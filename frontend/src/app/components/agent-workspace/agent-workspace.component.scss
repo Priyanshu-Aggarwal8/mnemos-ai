@@ -85,7 +85,11 @@
 /* COLUMN 3: AGENT SESSION WINDOW */
 .sess { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; background: var(--bg-chat); }
 
-.sess-hd { height: 3.5rem; flex-shrink: 0; padding: 0 1rem; display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; background: var(--bg-panel); border-bottom: 1px solid var(--border-subtle); }
+.sess-hd {
+  height: 3.1rem; flex-shrink: 0; padding: 0.35rem 1.15rem 0;
+  display: flex; align-items: center; justify-content: space-between; gap: 0.75rem;
+  background: transparent; border-bottom: none;
+}
 .sess-hd__left { display: flex; align-items: center; gap: 0.5rem; min-width: 0; flex: 1; }
 .sess-hd__agent { display: flex; align-items: center; gap: 0.6rem; margin-left: 0.25rem; }
 .sess-hd__name { font: 700 0.92rem/1.15 var(--font-display); color: var(--text-primary); }
