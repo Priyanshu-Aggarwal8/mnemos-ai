@@ -1,15 +1,14 @@
 <div class="h-screen w-screen flex flex-col bg-app font-sans text-default">
 
-  <!-- Unified header (hidden on login / onboarding) -->
   <header *ngIf="!(isLoginPage$ | async) && !(isOnboardingPage$ | async)"
-          class="app-header card shadow-sm z-10 flex-shrink-0">
-    <div class="app-header__inner max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-      <div class="flex items-center gap-4 md:gap-6 min-w-0">
-        <a routerLink="/landing" class="flex items-center gap-3 flex-shrink-0 no-underline">
-          <app-brand-mark size="md" variant="full" nameClass="text-lg font-bold tracking-tight text-default"></app-brand-mark>
+          class="app-header z-20 flex-shrink-0">
+    <div class="app-header__inner max-w-[1500px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-6 min-w-0">
+        <a routerLink="/landing" class="flex items-center gap-2 flex-shrink-0 no-underline">
+          <app-brand-mark size="sm" variant="full"></app-brand-mark>
         </a>
 
-        <nav class="hidden md:flex gap-1">
+        <nav class="hidden md:flex items-center gap-1">
           <a routerLink="/landing"
              routerLinkActive="app-header__nav--active"
              [routerLinkActiveOptions]="{ exact: true }"
@@ -17,54 +16,58 @@
           <a routerLink="/workspace"
              routerLinkActive="app-header__nav--active"
              [routerLinkActiveOptions]="{ exact: true }"
-             class="app-header__nav">Workspace</a>
-          <a routerLink="/tools/create" routerLinkActive="app-header__nav--active" class="app-header__nav">Tools</a>
-          <a routerLink="/agents/create" routerLinkActive="app-header__nav--active" class="app-header__nav">Agents</a>
+             class="app-header__nav">
+            <span class="app-header__dot" style="--dot-color: var(--sig-cyan);"></span>Workspace
+          </a>
+          <a routerLink="/tools/create" routerLinkActive="app-header__nav--active" class="app-header__nav">
+            <span class="app-header__dot" style="--dot-color: var(--sig-lime);"></span>Tools &amp; MCP
+          </a>
+          <a routerLink="/agents/create" routerLinkActive="app-header__nav--active" class="app-header__nav">
+            <span class="app-header__dot" style="--dot-color: var(--sig-amber);"></span>Agents
+          </a>
           <a routerLink="/settings" routerLinkActive="app-header__nav--active" class="app-header__nav">Settings</a>
         </nav>
       </div>
 
       <div class="flex items-center gap-2 sm:gap-3 flex-shrink-0">
-        <!-- Public actions on landing when signed out -->
         <ng-container *ngIf="(isLandingPage$ | async) && !(isLoggedIn$ | async); else appActions">
           <a routerLink="/login" class="app-header__link hidden sm:inline">Sign in</a>
-          <button type="button" (click)="goToLogin()" class="app-header__cta">Get Started</button>
+          <button type="button" (click)="goToLogin()" class="ui-rainbow">Launch Studio</button>
         </ng-container>
 
         <ng-template #appActions>
           <div class="relative">
-            <button (click)="showKeyDropdown = !showKeyDropdown" class="flex items-center gap-2 text-xs sm:text-sm header-link">
-              <span [ngClass]="hasOrgKey ? 'w-3 h-3 rounded-full status-dot-success animate-pulse' : 'w-3 h-3 rounded-full status-dot-danger'" class="inline-block"></span>
-              <span *ngIf="hasOrgKey" class="hidden sm:inline">API Key</span>
-              <span *ngIf="!hasOrgKey" class="hidden sm:inline">No Key</span>
+            <button (click)="showKeyDropdown = !showKeyDropdown" class="app-header__status">
+              <span [ngClass]="hasOrgKey ? 'status-dot-success' : 'status-dot-danger'" class="w-2 h-2 rounded-full inline-block"></span>
+              <span class="hidden sm:inline">{{ hasOrgKey ? 'BYOK READY' : 'NO KEY' }}</span>
             </button>
-            <div *ngIf="showKeyDropdown" class="absolute right-0 mt-2 w-72 card p-3 z-20 app-header__dropdown">
+            <div *ngIf="showKeyDropdown" class="absolute right-0 mt-2 w-72 card p-3 z-30 app-header__dropdown">
               <div *ngIf="secretSummary && secretSummary.length > 0; else noKey">
                 <div *ngFor="let s of secretSummary" class="py-2 border-b last:border-b-0 border-theme">
-                  <div class="text-sm font-semibold">{{ s.provider }}</div>
-                  <div class="text-xs muted">Preview: {{ s.key_preview }}</div>
+                  <div class="mono-tag"><span class="mono-dot" style="--dot-color: var(--sig-green);"></span>{{ s.provider }}</div>
+                  <div class="text-xs muted mt-1 font-mono">{{ s.key_preview }}</div>
                 </div>
                 <div class="mt-3 text-right">
-                  <a routerLink="/settings" class="text-sm link-accent hover:underline">Manage Keys</a>
+                  <a routerLink="/settings" (click)="showKeyDropdown = false" class="text-xs link-accent font-mono uppercase">Manage Keys</a>
                 </div>
               </div>
               <ng-template #noKey>
-                <div class="text-sm muted">No API key configured. Add one in Settings.</div>
+                <div class="text-xs muted font-mono">No API key configured. Add one in Settings or run EmbedRoute locally.</div>
               </ng-template>
             </div>
           </div>
 
-          <button (click)="toggleDarkMode()" title="Toggle dark mode" class="p-2 rounded-lg header-button">
-            <svg *ngIf="!darkMode" xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-default" viewBox="0 0 20 20" fill="currentColor"><path d="M10 2a1 1 0 011 1v1a1 1 0 11-2 0V3a1 1 0 011-1zM4.22 5.47a1 1 0 011.42 0L6.8 6.6a1 1 0 11-1.42 1.42L4.22 6.9a1 1 0 010-1.42zM2 10a1 1 0 011-1h1a1 1 0 110 2H3a1 1 0 01-1-1zm13 0a1 1 0 011-1h1a1 1 0 110 2h-1a1 1 0 01-1-1zM4.22 14.53a1 1 0 010-1.42l1.16-1.16a1 1 0 111.42 1.42l-1.16 1.16a1 1 0 01-1.42 0zM10 16a1 1 0 011 1v1a1 1 0 11-2 0v-1a1 1 0 011-1zM14.78 14.53a1 1 0 011.42 0l1.16 1.16a1 1 0 11-1.42 1.42l-1.16-1.16a1 1 0 010-1.42z"/></svg>
-            <svg *ngIf="darkMode" xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-warning" viewBox="0 0 20 20" fill="currentColor"><path d="M17.293 13.293A8 8 0 116.707 2.707a7 7 0 0010.586 10.586z"/></svg>
+          <button (click)="toggleDarkMode()" title="Toggle theme" class="app-header__icon-btn">
+            <svg *ngIf="!darkMode" xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor"><path d="M10 2a1 1 0 011 1v1a1 1 0 11-2 0V3a1 1 0 011-1zM4.22 5.47a1 1 0 011.42 0L6.8 6.6a1 1 0 11-1.42 1.42L4.22 6.9a1 1 0 010-1.42zM2 10a1 1 0 011-1h1a1 1 0 110 2H3a1 1 0 01-1-1zm13 0a1 1 0 011-1h1a1 1 0 110 2h-1a1 1 0 01-1-1zM4.22 14.53a1 1 0 010-1.42l1.16-1.16a1 1 0 111.42 1.42l-1.16 1.16a1 1 0 01-1.42 0zM10 16a1 1 0 011 1v1a1 1 0 11-2 0v-1a1 1 0 011-1zM14.78 14.53a1 1 0 011.42 0l1.16 1.16a1 1 0 11-1.42 1.42l-1.16-1.16a1 1 0 010-1.42z"/></svg>
+            <svg *ngIf="darkMode" xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor"><path d="M17.293 13.293A8 8 0 116.707 2.707a7 7 0 0010.586 10.586z"/></svg>
           </button>
 
           <div class="relative">
-            <button (click)="showProfileDropdown = !showProfileDropdown" class="flex items-center gap-2 p-1 rounded-full header-button hover:bg-panel">
-              <div class="w-8 h-8 rounded-full avatar-accent flex items-center justify-center font-semibold text-sm">U</div>
+            <button (click)="showProfileDropdown = !showProfileDropdown" class="app-header__icon-btn font-mono text-xs font-bold">
+              U
             </button>
-            <div *ngIf="showProfileDropdown" class="absolute right-0 mt-2 w-40 card p-2 z-20 app-header__dropdown">
-              <button (click)="openProfile()" class="dropdown-item">Open Profile</button>
+            <div *ngIf="showProfileDropdown" class="absolute right-0 mt-2 w-44 card p-2 z-30 app-header__dropdown">
+              <button (click)="openProfile()" class="dropdown-item">Profile</button>
               <button (click)="logout()" class="dropdown-item">Logout</button>
             </div>
           </div>

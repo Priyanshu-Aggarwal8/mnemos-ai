@@ -1,53 +1,54 @@
 .sandbox-info {
-  background: rgba(88, 101, 242, 0.08);
-  border: 1px solid rgba(88, 101, 242, 0.2);
+  background: rgba(183, 255, 84, 0.06);
+  border: 1px solid rgba(183, 255, 84, 0.28);
 }
 
 .sandbox-result {
-  border: 1px solid var(--border-strong);
-  background: var(--bg-panel);
+  border: 1px solid var(--card-contrast);
+  background: var(--ground-deep);
 }
 
 .sandbox-result--pass {
-  border-color: rgba(87, 242, 135, 0.35);
+  border-color: rgba(141, 255, 85, 0.4);
   background: var(--success-soft);
 }
 
 .sandbox-result--fail {
-  border-color: rgba(237, 66, 69, 0.35);
+  border-color: rgba(255, 75, 75, 0.4);
   background: var(--danger-soft);
 }
 
 .sandbox-badge {
   display: inline-flex;
+  font-family: var(--font-mono);
   font-size: 0.625rem;
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
-  padding: 0.15rem 0.45rem;
-  border-radius: 999px;
-  background: var(--bg-panel);
-  border: 1px solid var(--border-strong);
+  letter-spacing: 0.05em;
+  padding: 0.16rem 0.45rem;
+  border-radius: var(--br-xs);
+  background: var(--ground-deep);
+  border: 1px solid var(--card-contrast);
   color: var(--text-secondary);
 }
 
 .sandbox-badge[data-risk='safe'] {
-  color: #2d7a46;
-  border-color: rgba(87, 242, 135, 0.35);
+  color: var(--sig-green);
+  border-color: rgba(141, 255, 85, 0.35);
 }
 
 .sandbox-badge[data-risk='sensitive'] {
-  color: #8a6d00;
-  border-color: rgba(254, 231, 92, 0.45);
+  color: var(--sig-amber);
+  border-color: rgba(255, 168, 40, 0.4);
 }
 
 .sandbox-badge[data-risk='dangerous'],
 .sandbox-badge--fail {
-  color: var(--danger);
-  border-color: rgba(237, 66, 69, 0.35);
+  color: var(--sig-red);
+  border-color: rgba(255, 75, 75, 0.4);
 }
 
 .sandbox-badge--approval {
-  color: #3b45b8;
-  border-color: rgba(88, 101, 242, 0.35);
+  color: var(--sig-indigo);
+  border-color: rgba(124, 133, 255, 0.4);
 }

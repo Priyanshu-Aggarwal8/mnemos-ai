@@ -1,103 +1,272 @@
-<div class="landing-page landing-theme">
-  <div class="landing-body">
-    <div class="landing-container">
-      <div class="landing-hero-grid">
-        <div class="landing-hero-copy">
-          <span class="landing-badge">{{ brandName }} Platform</span>
-          <h1 class="hero-heading">Build intelligent agents and collaborate securely</h1>
-          <p class="hero-sub">Create workflows, bind custom tools per agent, and bring your own LLM keys. Organization-scoped controls with fast onboarding.</p>
+<div class="mnemos-landing">
 
-          <div class="landing-cta-row">
-            <button type="button" (click)="goToLogin()" class="cta-primary btn-elevated">Get Started</button>
-            <a routerLink="/workspace" class="cta-secondary btn-elevated">Open Workspace</a>
-          </div>
+  <!-- ========================================================
+       STAGE 1: DEEP OBSIDIAN HERO + INTERACTIVE MEMORY CORE
+       ======================================================== -->
+  <section class="hero-stage">
+    <div class="hero-grid-bg" aria-hidden="true"></div>
+    <div class="hero-glow" aria-hidden="true"></div>
 
-          <div class="landing-trust-row">
-            <span class="landing-trust-item">BYOK encrypted keys</span>
-            <span class="landing-trust-item">Org-scoped tools</span>
-            <span class="landing-trust-item">Agent bindings</span>
-          </div>
-
-          <div class="landing-mini-features">
-            <div class="landing-mini-card card card-shadow feature-card">
-              <div class="landing-icon-wrap">
-                <img src="/assets/illustrations/feature-icon-1.svg" width="48" height="48" alt="" />
-              </div>
-              <div>
-                <div class="font-semibold text-default">Organization Scoping</div>
-                <div class="text-xs muted">Separate keys and data per team.</div>
-              </div>
-            </div>
-            <div class="landing-mini-card card card-shadow feature-card">
-              <div class="landing-icon-wrap">
-                <img src="/assets/illustrations/feature-icon-2.svg" width="48" height="48" alt="" />
-              </div>
-              <div>
-                <div class="font-semibold text-default">Custom Tools</div>
-                <div class="text-xs muted">Bind Python tools to specific agents.</div>
-              </div>
-            </div>
-          </div>
+    <div class="hero-inner">
+      <div class="hero-copy animate-pop">
+        <div class="mono-tag mb-5">
+          <span class="mono-dot mono-dot--round" style="--dot-color: var(--sig-green);"></span>
+          LOCAL-FIRST &nbsp;/&nbsp; ZERO-CUDA &nbsp;/&nbsp; MULTI-TENANT
         </div>
 
-        <div class="landing-hero-visual hidden md:block">
-          <div class="card card-shadow landing-preview-card feature-card animate-pop">
-            <div class="text-sm muted mb-3">Agent Preview</div>
-            <div class="landing-preview-panel bg-panel">
-              <div class="flex items-center gap-3 mb-4">
-                <img src="/assets/illustrations/hero-illustration.svg" class="landing-hero-img w-full" alt="Agent workspace preview" />
-              </div>
-              <div class="card p-3 rounded-lg feature-card">
-                <div class="text-sm muted">User: What's the Q3 revenue?</div>
-                <div class="mt-2 text-sm landing-accent-text">Agent: Pulling aggregated sales from your CRM...</div>
-              </div>
-            </div>
+        <h1 class="hero-title">
+          Orchestrate agents.<br />
+          <span class="hero-title__dim">On any GPU.</span>
+        </h1>
+
+        <p class="hero-subtitle">
+          A precision multi-agent workspace combining hybrid <code>pgvector</code> RAG,
+          AST-sandboxed tools, Streamable HTTP MCP, NVIDIA NIM, and EmbedRoute acceleration.
+        </p>
+
+        <div class="hero-actions">
+          <button type="button" (click)="goToLogin()" class="ui-rainbow btn-elevated">
+            Launch Studio
+          </button>
+          <a routerLink="/workspace" class="btn-secondary hero-btn btn-elevated">
+            Open Workspace →
+          </a>
+        </div>
+
+        <div class="hero-cmd-row">
+          <button type="button" class="cmd-bar" (click)="copyInstallCmd()" title="Copy startup command">
+            <span class="cmd-bar__prefix">$</span>
+            <span>{{ installCmd }}</span>
+            <span class="hero-cmd-status">{{ copiedCmd ? 'COPIED' : 'COPY' }}</span>
+          </button>
+        </div>
+
+        <div class="hero-metrics">
+          <div class="hero-metric">
+            <span class="hero-metric__val" style="color: var(--sig-green);">0</span>
+            <span class="hero-metric__lbl">CUDA deps</span>
+          </div>
+          <div class="hero-metric">
+            <span class="hero-metric__val" style="color: var(--sig-cyan);">384d</span>
+            <span class="hero-metric__lbl">HNSW + BM25</span>
+          </div>
+          <div class="hero-metric">
+            <span class="hero-metric__val" style="color: var(--sig-indigo);">2.0</span>
+            <span class="hero-metric__lbl">MCP JSON-RPC</span>
+          </div>
+          <div class="hero-metric">
+            <span class="hero-metric__val" style="color: var(--sig-gold);">5</span>
+            <span class="hero-metric__lbl">LLM providers</span>
           </div>
         </div>
       </div>
 
-      <section class="landing-section">
-        <h2 class="landing-section__title text-default">Everything you need to ship agents</h2>
-        <p class="landing-section__subtitle muted">From key management to tool bindings — built for teams, not solo scripts.</p>
-        <div class="landing-features-grid">
-          <div *ngFor="let f of features" class="landing-feature-card card feature-card rounded-lg">
-            <div class="landing-feature-icon">{{ f.icon }}</div>
-            <div class="text-lg font-semibold mb-2 text-default">{{ f.title }}</div>
-            <div class="text-sm muted">{{ f.desc }}</div>
+      <!-- Kinetic Agent Memory & Routing Core -->
+      <div class="hero-core-wrap" aria-hidden="true">
+        <div class="hero-core" [style.transform]="coreTransform">
+          <svg class="hero-core__svg" viewBox="0 0 420 420" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="210" cy="210" r="192" stroke="rgba(246,244,242,0.08)" stroke-width="1"/>
+            <circle cx="210" cy="210" r="168" stroke="rgba(246,244,242,0.14)" stroke-width="1" stroke-dasharray="4 8"/>
+            <circle class="ring-spin-slow" cx="210" cy="210" r="146" stroke="#26F2D5" stroke-width="2" stroke-dasharray="140 780" stroke-linecap="round"/>
+            <circle class="ring-spin-rev" cx="210" cy="210" r="126" stroke="#8DFF55" stroke-width="2" stroke-dasharray="110 680" stroke-linecap="round"/>
+            <circle class="ring-spin-fast" cx="210" cy="210" r="106" stroke="#7C85FF" stroke-width="2" stroke-dasharray="85 580" stroke-linecap="round"/>
+            <circle class="ring-spin-slow" cx="210" cy="210" r="86" stroke="#FFD66A" stroke-width="1.5" stroke-dasharray="70 470" stroke-linecap="round"/>
+            <circle cx="210" cy="210" r="58" stroke="rgba(246,244,242,0.18)" stroke-width="1"/>
+            <line x1="210" y1="12" x2="210" y2="408" stroke="rgba(246,244,242,0.05)" stroke-width="1"/>
+            <line x1="12" y1="210" x2="408" y2="210" stroke="rgba(246,244,242,0.05)" stroke-width="1"/>
+            <line x1="210" y1="210" x2="210" y2="28" stroke="#FF4B4B" stroke-width="1.5" class="needle-sweep"/>
+            <circle cx="210" cy="210" r="5" fill="#FF4B4B"/>
+            <circle cx="210" cy="210" r="14" stroke="#FF4B4B" stroke-opacity="0.45" stroke-width="1"/>
+          </svg>
+
+          <div class="core-node core-node--rag">RAG</div>
+          <div class="core-node core-node--gpu">GPU</div>
+          <div class="core-node core-node--mcp">MCP</div>
+          <div class="core-node core-node--nim">NIM</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========================================================
+       STAGE 2: SPECTRUM SUBSYSTEM BENTO CARDS
+       ======================================================== -->
+  <section class="subsystems-stage">
+    <div class="stage-container">
+      <div class="stage-header">
+        <div class="mono-tag mb-3">
+          <span class="mono-dot" style="--dot-color: var(--sig-red);"></span>
+          SUBSYSTEM ARCHITECTURE
+        </div>
+        <h2 class="stage-title">Six engines. One workspace.</h2>
+        <p class="stage-subtitle">
+          Every module owns a clear boundary, a typed contract, and a dedicated runtime path.
+        </p>
+      </div>
+
+      <div class="bento-grid">
+        <article *ngFor="let item of subsystems"
+                 class="card-featured bento-card"
+                 [style.--card-accent]="item.accent">
+          <div class="bento-card__top">
+            <span class="mono-tag">
+              <span class="mono-dot" [style.--dot-color]="item.accent"></span>
+              {{ item.tag }}
+            </span>
+            <span class="bento-card__idx">{{ item.index }}</span>
+          </div>
+          <h3 class="bento-card__title">{{ item.title }}</h3>
+          <p class="bento-card__desc">{{ item.desc }}</p>
+          <pre class="bento-card__code"><code>{{ item.code }}</code></pre>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========================================================
+       STAGE 3: WARM STONE CONTRAST BAND (#dfd9d4)
+       Interactive Modular Stack Breakdown
+       ======================================================== -->
+  <section class="stone-stage">
+    <div class="stage-container">
+      <div class="stone-head">
+        <div class="mono-tag" style="color: rgba(44,40,37,0.68);">
+          <span class="mono-dot" style="--dot-color: #2C2825;"></span>
+          MODULAR RUNTIME
+        </div>
+        <h2 class="stone-title">Zero bloat. Full control.</h2>
+        <p class="stone-subtitle">
+          Click any segment below to inspect how Mnemos AI replaces heavy PyTorch stacks with a lean zero-CUDA core.
+        </p>
+      </div>
+
+      <div class="bundle-bar" role="tablist" aria-label="Runtime stack layers">
+        <button *ngFor="let seg of runtimeSegments"
+                type="button"
+                class="bundle-bar__seg"
+                [class.bundle-bar__seg--active]="selectedSegmentId === seg.id"
+                [style.flex]="seg.share"
+                [style.background]="seg.color"
+                [attr.title]="seg.label"
+                (click)="selectSegment(seg.id)">
+        </button>
+      </div>
+
+      <div class="bundle-legend">
+        <button *ngFor="let seg of runtimeSegments"
+                type="button"
+                class="bundle-chip"
+                [class.bundle-chip--active]="selectedSegmentId === seg.id"
+                (click)="selectSegment(seg.id)">
+          <span class="mono-dot" [style.--dot-color]="seg.color"></span>
+          {{ seg.label }}
+        </button>
+      </div>
+
+      <div class="stone-inspector">
+        <div class="stone-inspector__meta">
+          <span class="mono-tag" style="color: rgba(44,40,37,0.65);">
+            <span class="mono-dot" [style.--dot-color]="selectedSegment.color"></span>
+            {{ selectedSegment.role }}
+          </span>
+          <span class="stone-inspector__metric">{{ selectedSegment.metric }}</span>
+        </div>
+        <h3 class="stone-inspector__title">{{ selectedSegment.label }}</h3>
+        <p class="stone-inspector__desc">{{ selectedSegment.detail }}</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========================================================
+       STAGE 4: CTA BANNER WITH SPECTRUM EDGE BLOCKS
+       ======================================================== -->
+  <section class="cta-stage">
+    <div class="stage-container">
+      <div class="cta-panel">
+        <div class="cta-panel__body">
+          <div class="mono-tag mb-3">
+            <span class="mono-dot" style="--dot-color: var(--sig-green);"></span>
+            READY TO DEPLOY
+          </div>
+          <h2 class="cta-panel__title">Start orchestrating.</h2>
+          <p class="cta-panel__desc">
+            Boot Postgres, Redis, EmbedRoute, FastAPI, and the Angular studio locally in one command.
+          </p>
+          <div class="cta-panel__actions">
+            <button type="button" (click)="goToLogin()" class="btn-accent cta-btn">Create Workspace</button>
+            <a routerLink="/tools/create" class="btn-secondary cta-btn">Explore Tools &amp; MCP</a>
           </div>
         </div>
-      </section>
-
-      <section class="landing-testimonial feature-panel">
-        <div class="landing-testimonial__quote text-default">"This platform helped us build production-ready agents in days, not months."</div>
-        <div class="landing-testimonial__author muted">— Alex Johnson, Head of AI at Acme Corp</div>
-      </section>
-
-      <section class="landing-cta-band card card-shadow">
-        <div>
-          <div class="text-xl font-bold text-default">Ready to deploy your first agent?</div>
-          <div class="text-sm muted mt-1">Set up your org, add a BYOK key, and start chatting in minutes.</div>
+        <div class="cta-spectrum" aria-hidden="true">
+          <span style="background: #FF4B4B;"></span>
+          <span style="background: #FFA828;"></span>
+          <span style="background: #FFD66A;"></span>
+          <span style="background: #8DFF55;"></span>
+          <span style="background: #26F2D5;"></span>
+          <span style="background: #7C85FF;"></span>
         </div>
-        <button type="button" (click)="goToLogin()" class="cta-primary btn-elevated flex-shrink-0">Start Free</button>
-      </section>
+      </div>
     </div>
-  </div>
+  </section>
 
+  <!-- ========================================================
+       STAGE 5: PRECISION MONO FOOTER
+       ======================================================== -->
   <footer class="app-footer">
-    <div class="app-footer__inner max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <div class="stage-container">
       <div class="app-footer__grid">
         <div>
-          <app-brand-mark size="sm" variant="full" nameClass="font-semibold text-default"></app-brand-mark>
-          <p class="text-sm muted mt-2">Persistent memory and tools for modern agent teams.</p>
+          <app-brand-mark size="sm" variant="full"></app-brand-mark>
+          <p class="footer-note">Local-first, zero-CUDA, GPU-accelerated multi-tenant agent workspace.</p>
         </div>
-        <div class="app-footer__links">
-          <a routerLink="/workspace" class="app-footer__link">Workspace</a>
-          <a routerLink="/tools/create" class="app-footer__link">Tools</a>
-          <a routerLink="/agents/create" class="app-footer__link">Agents</a>
-          <a routerLink="/settings" class="app-footer__link">Settings</a>
+        <div>
+          <div class="app-footer__heading">Platform</div>
+          <div class="app-footer__links">
+            <a routerLink="/workspace" class="app-footer__link">Workspace</a>
+            <a routerLink="/tools/create" class="app-footer__link">Tools &amp; MCP</a>
+            <a routerLink="/agents/create" class="app-footer__link">Agents</a>
+            <a routerLink="/documents" class="app-footer__link">Documents</a>
+          </div>
+        </div>
+        <div>
+          <div class="app-footer__heading">Runtime</div>
+          <div class="app-footer__links">
+            <a routerLink="/settings" class="app-footer__link">API Keys &amp; EmbedRoute</a>
+            <a routerLink="/profile" class="app-footer__link">Profile</a>
+            <a href="https://github.com/Priyanshu-Aggarwal8/EmbedRoute" target="_blank" rel="noopener" class="app-footer__link">EmbedRoute Engine</a>
+          </div>
+        </div>
+        <div>
+          <div class="app-footer__heading">Source</div>
+          <div class="app-footer__links">
+            <a href="https://github.com/Priyanshu-Aggarwal8/mnemos-ai" target="_blank" rel="noopener" class="app-footer__link">GitHub</a>
+            <a href="https://build.nvidia.com/settings" target="_blank" rel="noopener" class="app-footer__link">NVIDIA NIM Keys</a>
+          </div>
         </div>
       </div>
-      <div class="app-footer__bottom muted">{{ brandCopyright }}</div>
+      <div class="app-footer__bottom">
+        <span>{{ brandCopyright }} — MIT LICENSE</span>
+        <span>HNSW • BM25 • MCP 2.0 • WGPU</span>
+      </div>
     </div>
   </footer>
+
+  <!-- Floating Execution Trace Scrubber (Anime.js ruler motif) -->
+  <div class="ruler-scrubber" aria-label="Execution trace scrubber">
+    <div class="ruler-scrubber__labels">
+      <button *ngFor="let st of traceStages; let i = index"
+              type="button"
+              class="ruler-stage-btn"
+              [class.ruler-stage-btn--active]="activeStageIndex === i"
+              (click)="jumpToStage(i)">
+        0{{ i + 1 }} {{ st }}
+      </button>
+    </div>
+    <div class="ruler-track">
+      <span *ngFor="let t of rulerTicks"
+            class="ruler-tick"
+            [class.ruler-tick--major]="t % 10 === 0"></span>
+      <span class="ruler-cursor" [style.left.%]="scrollProgress * 100"></span>
+    </div>
+  </div>
 </div>

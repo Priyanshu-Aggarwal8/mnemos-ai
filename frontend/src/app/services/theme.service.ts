@@ -50,10 +50,10 @@ export class ThemeService implements OnDestroy {
       } else if (legacy === 'false') {
         this.setMode('light', false);
       } else {
-        this.setMode('system', false);
+        this.setMode('dark', false);
       }
     } catch {
-      this.setMode('system', false);
+      this.setMode('dark', false);
     }
   }
 

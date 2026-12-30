@@ -2,25 +2,26 @@
   display: flex;
   align-items: flex-start;
   gap: 0.75rem;
-  padding: 0.75rem 1rem;
-  border-radius: 10px;
-  border: 1px solid var(--border-strong);
-  background: var(--bg-panel);
+  padding: 0.75rem 0.95rem;
+  border-radius: var(--br-s);
+  border: 1px solid var(--card-contrast);
+  background: var(--ground-deep);
   cursor: pointer;
-  transition: border-color 0.15s ease, background 0.15s ease;
+  transition: border-color 125ms ease-out, background 125ms ease-out;
 
   &:hover {
-    background: var(--mention-bg);
+    border-color: var(--border-strong);
+    background: var(--bg-surface);
   }
 
   &--selected {
-    border-color: var(--accent);
-    background: var(--mention-bg);
+    border-color: var(--sig-amber);
+    background: rgba(255, 168, 40, 0.08);
   }
 }
 
 .tool-picker__checkbox {
   margin-top: 0.2rem;
   flex-shrink: 0;
-  accent-color: var(--accent);
+  accent-color: var(--sig-amber);
 }
