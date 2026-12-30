@@ -721,13 +721,22 @@ def run_agent_workflow(
                             elif raw_content:
                                 final_message = raw_content
                             tcalls = getattr(last_m, "tool_calls", None) or []
+                            meta = getattr(last_m, "response_metadata", None) or {}
                             for tc in tcalls:
                                 loop_guard.check_tool_call(str(tc.get("name")), tc.get("args"))
                             recorder.record(
                                 span_type="llm_call",
                                 name=f"{provider}:{model_name}",
-                                input_data={"step": loop_guard.iterations},
-                                output_data={"chars": len(final_message), "tool_calls": len(tcalls)},
+                                input_data={
+                                    "step": loop_guard.iterations,
+                                    "packed_messages": meta.get("packed_messages"),
+                                },
+                                output_data={
+                                    "chars": len(final_message),
+                                    "tool_calls": len(tcalls),
+                                    "stop_reason": meta.get("stop_reason", "end_turn"),
+                                    "finish_reason": meta.get("finish_reason", "stop"),
+                                },
                                 latency_ms=(time.perf_counter() - step_start) * 1000,
                             )
                         _emit_node("llm", "done")

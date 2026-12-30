@@ -162,6 +162,30 @@ class SmokeFeatureTests(unittest.TestCase):
         self.assertTrue(s.local_dev_auth)
         self.assertEqual(s.local_dev_email, "dev@mnemos.local")
 
+    def test_context_packer_preserves_system_and_drops_orphan_tools(self) -> None:
+        from llm_provider import _pack_messages_to_budget, _normalize_stop_reason, _strip_echo_prefix, _trim_incomplete_tail
+
+        msgs = [
+            {"role": "system", "content": "You are helpful."},
+            {"role": "user", "content": "old question " * 40},
+            {"role": "assistant", "content": "old answer " * 40},
+            {"role": "tool", "content": "orphan result"},
+            {"role": "user", "content": "latest question"},
+        ]
+        packed = _pack_messages_to_budget(msgs, max_chars=200, keep_system=True)
+        self.assertEqual(packed[0]["role"], "system")
+        self.assertEqual(packed[-1]["content"], "latest question")
+        self.assertTrue(all(m["role"] != "tool" for m in packed))
+
+        self.assertEqual(_normalize_stop_reason("length", False), "max_tokens")
+        self.assertEqual(_normalize_stop_reason("tool_calls", False), "tool_use")
+        self.assertEqual(_normalize_stop_reason("stop", False), "end_turn")
+        self.assertEqual(_strip_echo_prefix("user: 2+2 is 4.", "What is 2+2?"), "2+2 is 4.")
+        self.assertEqual(
+            _trim_incomplete_tail("The monthly EMI is 879.16. Where:\nF"),
+            "The monthly EMI is 879.16.",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

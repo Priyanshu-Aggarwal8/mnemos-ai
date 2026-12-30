@@ -137,6 +137,85 @@ def _messages_to_openai(messages: list[BaseMessage]) -> list[dict[str, Any]]:
     return converted
 
 
+def _normalize_stop_reason(finish_reason: str | None, has_tool_calls: bool) -> str:
+    """Map OpenAI/vLLM finish_reason values onto Anthropic-style stop_reason tokens."""
+    if has_tool_calls or finish_reason == "tool_calls":
+        return "tool_use"
+    if finish_reason == "length":
+        return "max_tokens"
+    if finish_reason in ("stop", None, ""):
+        return "end_turn"
+    return str(finish_reason)
+
+
+def _pack_messages_to_budget(
+    messages: list[dict[str, Any]],
+    *,
+    max_chars: int = 2400,
+    keep_system: bool = True,
+) -> list[dict[str, Any]]:
+    """Pack multi-turn history within a character budget (preserving system + most recent turns).
+
+    Follows OpenAI/Anthropic best practice: never drop the system instruction or orphan a
+    tool response from its preceding assistant tool_calls block.
+    """
+    if not messages:
+        return []
+
+    sys_msgs = [m for m in messages if m.get("role") == "system"] if keep_system else []
+    conv_msgs = [m for m in messages if m.get("role") != "system"]
+    if not conv_msgs:
+        return sys_msgs[:1]
+
+    used = sum(len(str(m.get("content") or "")) for m in sys_msgs)
+    kept_rev: list[dict[str, Any]] = []
+    for msg in reversed(conv_msgs):
+        cost = len(str(msg.get("content") or "")) + len(json.dumps(msg.get("tool_calls") or []))
+        if kept_rev and used + cost > max_chars:
+            # Never leave an orphaned tool message at the front of the window
+            if msg.get("role") == "tool":
+                kept_rev.append(msg)
+                used += cost
+            break
+        kept_rev.append(msg)
+        used += cost
+
+    kept = list(reversed(kept_rev))
+    # Drop any leading orphan tool message whose assistant tool_calls fell outside budget
+    while kept and kept[0].get("role") == "tool":
+        kept.pop(0)
+    return (sys_msgs + kept) if kept else (sys_msgs + [conv_msgs[-1]])
+
+
+def _strip_echo_prefix(content: str, last_user: str | None) -> str:
+    """Clean stray role prefixes and exact prompt echoes produced by flat-template backends."""
+    cleaned = re.sub(r"^[\ufe0f\s]*(?:user|assistant)\s*:\s*", "", content or "", flags=re.IGNORECASE).strip()
+    if last_user:
+        lu = last_user.strip()
+        if lu and cleaned.lower().startswith(lu.lower()) and len(cleaned) > len(lu) + 4:
+            cleaned = cleaned[len(lu):].lstrip(" :\n\r-")
+        elif len(lu) > 20:
+            # Check if model echoed tail half of prompt (e.g. "10000 at 10 percent...")
+            tail = lu[min(12, len(lu) // 3):].strip()
+            if tail and cleaned.lower().startswith(tail.lower()) and len(cleaned) > len(tail) + 4:
+                cleaned = cleaned[len(tail):].lstrip(" :\n\r-")
+    return cleaned.strip()
+
+
+def _trim_incomplete_tail(text: str) -> str:
+    """When hitting max_tokens mid-sentence, trim back to the last clean sentence boundary if reasonable."""
+    t = (text or "").rstrip()
+    if not t:
+        return t
+    if t[-1] in ".!?\"'`":
+        return t
+    # Only trim if there is a clean boundary in the latter 65% of the reply
+    best = max(t.rfind(". "), t.rfind(".\n"), t.rfind("! "), t.rfind("? "))
+    if best >= int(len(t) * 0.35):
+        return t[: best + 1].rstrip()
+    return t + " …"
+
+
 def _parse_tool_calls(raw_calls: list[dict[str, Any]] | None) -> list[dict[str, Any]]:
     if not raw_calls:
         return []
@@ -236,20 +315,32 @@ class OpenAICompatibleChatModel(BaseChatModel):
 
         url = f"{self.base_url.rstrip('/')}/chat/completions"
 
-        # Clean up EmbedRoute's naive `role: content` concatenation for local Qwen/small models
+        # Pack conversation history cleanly within context budget instead of discarding prior turns
         is_embedroute_local = "127.0.0.1:8080" in self.base_url or "localhost:8080" in self.base_url
+        last_user = next(
+            (m["content"] for m in reversed(payload["messages"]) if m.get("role") == "user" and m.get("content", "").strip()),
+            None,
+        )
         if is_embedroute_local:
-            payload["max_tokens"] = min(int(settings.llm_max_tokens or 96), 64)
-            # Keep EmbedRoute 0.5B decoding greedy & drop empty/stale turns to avoid flat-template drift
+            payload["max_tokens"] = min(int(settings.llm_max_tokens or 192), 192)
             payload["temperature"] = 0.0
-            last_user = next(
-                (m["content"] for m in reversed(payload["messages"]) if m.get("role") == "user" and m.get("content", "").strip()),
-                None,
+            # Preserve recent multi-turn context (up to ~1400 chars) without overwhelming 0.5B flat template
+            payload["messages"] = _pack_messages_to_budget(
+                payload["messages"],
+                max_chars=1400,
+                keep_system=False,
             )
-            if last_user and len(payload["messages"]) > 1:
-                payload["messages"] = [{"role": "user", "content": last_user}]
+            # If packed history still exceeds 2 turns and is purely greeting/short, keep last 4 messages
+            if len(payload["messages"]) > 4:
+                payload["messages"] = payload["messages"][-4:]
+        else:
+            payload["messages"] = _pack_messages_to_budget(
+                payload["messages"],
+                max_chars=12000,
+                keep_system=True,
+            )
 
-        def _invoke_once(req_payload: dict[str, Any]) -> tuple[str, list[dict[str, Any]]]:
+        def _invoke_once(req_payload: dict[str, Any]) -> tuple[str, list[dict[str, Any]], str | None]:
             if self.token_callback and not self.bound_tools:
                 stream_payload = dict(req_payload, stream=True)
                 with httpx.Client(timeout=self.timeout_seconds) as client:
@@ -261,6 +352,7 @@ class OpenAICompatibleChatModel(BaseChatModel):
                         if "text/event-stream" in ctype:
                             chunks: list[str] = []
                             tool_delta_map: dict[int, dict[str, Any]] = {}
+                            finish_reason: str | None = None
                             for line in resp.iter_lines():
                                 if not line or not line.startswith("data:"):
                                     continue
@@ -274,6 +366,8 @@ class OpenAICompatibleChatModel(BaseChatModel):
                                 choices = evt.get("choices") or []
                                 if not choices:
                                     continue
+                                if choices[0].get("finish_reason"):
+                                    finish_reason = str(choices[0]["finish_reason"])
                                 delta = choices[0].get("delta") or {}
                                 text = delta.get("content") or ""
                                 if text:
@@ -296,6 +390,7 @@ class OpenAICompatibleChatModel(BaseChatModel):
                             return (
                                 "".join(chunks),
                                 _parse_tool_calls(list(tool_delta_map.values())) if tool_delta_map else [],
+                                finish_reason,
                             )
                         data = json.loads(resp.read().decode("utf-8", errors="replace"))
             else:
@@ -308,6 +403,7 @@ class OpenAICompatibleChatModel(BaseChatModel):
             choices = data.get("choices") or []
             if not choices:
                 raise ValueError(f"Empty choices returned by {url}")
+            finish_reason = choices[0].get("finish_reason")
             msg_obj = choices[0].get("message") or {}
             content_str = (msg_obj.get("content") or "").strip()
             if content_str and self.token_callback:
@@ -315,20 +411,34 @@ class OpenAICompatibleChatModel(BaseChatModel):
                     self.token_callback(content_str)
                 except Exception:
                     pass
-            return content_str, _parse_tool_calls(msg_obj.get("tool_calls"))
+            return content_str, _parse_tool_calls(msg_obj.get("tool_calls")), finish_reason
 
-        content, tool_calls = _invoke_once(payload)
+        content, tool_calls, finish_reason = _invoke_once(payload)
         if not content.strip() and not tool_calls:
-            # Retry once without stop sequences if model emitted empty stop prefix
+            # Retry once with concise single-turn prompt if multi-turn flat template stopped empty
             retry_payload = dict(payload)
             retry_payload.pop("stop", None)
-            content, tool_calls = _invoke_once(retry_payload)
+            if is_embedroute_local and last_user:
+                retry_payload["messages"] = [{"role": "user", "content": last_user}]
+            content, tool_calls, finish_reason = _invoke_once(retry_payload)
             content = content.replace("<|endoftext|>", "").replace("<|im_end|>", "").strip()
 
         if is_embedroute_local and content:
-            content = re.sub(r"^[\ufe0f\s]*(?:user|assistant)\s*:\s*", "", content, flags=re.IGNORECASE).strip()
+            content = _strip_echo_prefix(content, last_user)
 
-        ai_message = AIMessage(content=content, tool_calls=tool_calls)
+        stop_reason = _normalize_stop_reason(finish_reason, bool(tool_calls))
+        if stop_reason == "max_tokens" and content:
+            content = _trim_incomplete_tail(content)
+
+        ai_message = AIMessage(
+            content=content,
+            tool_calls=tool_calls,
+            response_metadata={
+                "stop_reason": stop_reason,
+                "finish_reason": finish_reason or ("stop" if not tool_calls else "tool_calls"),
+                "packed_messages": len(payload["messages"]),
+            },
+        )
         return ChatResult(generations=[ChatGeneration(message=ai_message)])
 
 

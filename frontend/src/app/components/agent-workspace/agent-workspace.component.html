@@ -1,5 +1,11 @@
 <div class="wb" [style.--agent-accent]="selectedAgentAccent">
 
+  <!-- Click-outside backdrop when drawer overlays narrow viewports -->
+  <div *ngIf="!leftCollapsed || !rightCollapsed"
+       class="wb-backdrop"
+       (click)="closeOverlayDrawers()"
+       aria-hidden="true"></div>
+
   <!-- COLUMN 1: TREE SIDEBAR -->
   <aside class="wb-side" [class.is-off]="leftCollapsed" [style.width.px]="leftCollapsed ? 0 : leftWidth">
     <div class="wb-switch-wrap">
@@ -8,6 +14,7 @@
         <button type="button" [class.is-on]="sidebarMode === 'workspace'" (click)="sidebarMode = 'workspace'">Workspace</button>
         <button type="button" [class.is-on]="sidebarMode === 'registry'" (click)="sidebarMode = 'registry'">Registry</button>
       </div>
+      <button type="button" class="wb-close-btn" (click)="leftCollapsed = true; saveLayout()" title="Collapse sidebar" aria-label="Collapse sidebar">×</button>
     </div>
 
     <div class="wb-tree-pane">
@@ -92,6 +99,7 @@
       <input type="text" [(ngModel)]="agentSearch" placeholder="Filter agents…" class="wb-search" aria-label="Filter agents" />
       <button type="button" class="wb-ico" (click)="refreshTools()" title="Refresh" aria-label="Refresh">↻</button>
       <button type="button" class="wb-ico" (click)="goToCreateAgent()" title="New agent" aria-label="Create new agent">+</button>
+      <button type="button" class="wb-close-btn" (click)="rightCollapsed = true; saveLayout()" title="Collapse agents" aria-label="Collapse agents">×</button>
     </div>
 
     <div class="wb-rail__list">

@@ -413,6 +413,27 @@ export class AgentWorkspaceComponent implements OnInit, OnDestroy {
     this.applyResponsivePanels();
   }
 
+  @HostListener('document:keydown.escape')
+  onEscapeKey(): void {
+    if (this.pendingApproval) {
+      return;
+    }
+    if (this.showSpecDrawer) {
+      this.showSpecDrawer = false;
+      return;
+    }
+    if (window.innerWidth < 860 && (!this.leftCollapsed || !this.rightCollapsed)) {
+      this.closeOverlayDrawers();
+    }
+  }
+
+  closeOverlayDrawers(): void {
+    if (window.innerWidth >= 860) return;
+    this.leftCollapsed = true;
+    this.rightCollapsed = true;
+    this.saveLayout();
+  }
+
   private applyResponsivePanels(): void {
     const w = window.innerWidth;
     if (w < 860) {
@@ -499,7 +520,7 @@ export class AgentWorkspaceComponent implements OnInit, OnDestroy {
     }
   }
 
-  private saveLayout(): void {
+  saveLayout(): void {
     const layout: WorkspaceLayout = {
       leftWidth: this.leftWidth,
       rightWidth: this.rightWidth,

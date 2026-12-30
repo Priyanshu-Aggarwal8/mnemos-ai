@@ -23,11 +23,11 @@
   --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-snap: cubic-bezier(0.4, 0, 0.2, 1);
 
-  /* Radii */
-  --br-xs: 3px;
-  --br-s: 6px;
-  --br-m: 8px;
-  --br-l: 10px;
+  /* Radii — soft, modern, soothing corners */
+  --br-xs: 4px;
+  --br-s: 8px;
+  --br-m: 12px;
+  --br-l: 14px;
 
   /* Brand & Semantic Colors (Discord-inspired, restrained) */
   --brand: #5865F2;
@@ -75,10 +75,10 @@
   --accent: var(--brand);
   --accent-600: var(--brand-hover);
 
-  --border-subtle: rgba(6, 6, 7, 0.06);
-  --card-contrast: #D4D7DC;
-  --border-strong: #B5BAC1;
-  --shadow-card: 0 1px 2px rgba(6, 6, 7, 0.06);
+  --border-subtle: rgba(6, 6, 7, 0.045);
+  --card-contrast: rgba(6, 6, 7, 0.085);
+  --border-strong: rgba(6, 6, 7, 0.16);
+  --shadow-card: 0 2px 10px rgba(6, 6, 7, 0.045);
 
   --success: #1A7F37;
   --warning: #9A6700;
@@ -136,10 +136,10 @@
 
   --syn-base: #DBDEE1;
 
-  --border-subtle: rgba(255, 255, 255, 0.06);
-  --card-contrast: #3F4147;
-  --border-strong: #4E5058;
-  --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.24);
+  --border-subtle: rgba(255, 255, 255, 0.045);
+  --card-contrast: rgba(255, 255, 255, 0.075);
+  --border-strong: rgba(255, 255, 255, 0.15);
+  --shadow-card: 0 2px 12px rgba(0, 0, 0, 0.18);
 
   --success: #57F287;
   --warning: #F0B232;
