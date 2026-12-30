@@ -52,8 +52,6 @@ export class SettingsComponent implements OnInit, OnDestroy {
   deletingSecretId: string | null = null;
 
   themeMode: ThemeMode = 'system';
-  compactSidebar = false;
-  streamResponses = true;
 
   private orgIdSub: Subscription | null = null;
   private userSub: Subscription | null = null;
@@ -71,7 +69,6 @@ export class SettingsComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     this.isOnboarding = this.route.snapshot.data['isOnboarding'] || false;
     this.themeMode = this.theme.mode;
-    this.loadPreferenceToggles();
     this.loadOrganizations();
 
     this.themeSub = this.theme.mode$.subscribe(mode => {
@@ -107,26 +104,6 @@ export class SettingsComponent implements OnInit, OnDestroy {
   setTheme(mode: ThemeMode) {
     this.theme.setMode(mode);
     this.toast.push(`Theme set to ${mode}`, 'info');
-  }
-
-  onCompactSidebarChange() {
-    try {
-      localStorage.setItem('compactSidebar', String(this.compactSidebar));
-    } catch {
-      // ignore
-    }
-    this.toast.push(
-      this.compactSidebar ? 'Compact sidebar preference saved' : 'Standard sidebar preference saved',
-      'info'
-    );
-  }
-
-  onStreamResponsesChange() {
-    try {
-      localStorage.setItem('streamResponses', String(this.streamResponses));
-    } catch {
-      // ignore
-    }
   }
 
   copyOrgId() {
@@ -192,10 +169,11 @@ export class SettingsComponent implements OnInit, OnDestroy {
     this.isCreatingOrg = true;
     this.api.createOrganization(this.newOrgName).subscribe({
       next: (org) => {
+        const createdOrgId = org.id || org.org_id || '';
         this.newOrgName = '';
         this.isCreatingOrg = false;
-        this.selectedOrgId = org.id;
-        this.auth.setOrgId(org.id);
+        this.selectedOrgId = createdOrgId;
+        this.auth.setOrgId(createdOrgId || null);
         this.loadOrganizations();
         this.toast.push('Organization created', 'success');
         if (this.isOnboarding) {
@@ -336,16 +314,5 @@ export class SettingsComponent implements OnInit, OnDestroy {
 
   cancelDeleteSecret() {
     this.deletingSecretId = null;
-  }
-
-  private loadPreferenceToggles() {
-    try {
-      this.compactSidebar = localStorage.getItem('compactSidebar') === 'true';
-      const stream = localStorage.getItem('streamResponses');
-      this.streamResponses = stream !== 'false';
-    } catch {
-      this.compactSidebar = false;
-      this.streamResponses = true;
-    }
   }
 }

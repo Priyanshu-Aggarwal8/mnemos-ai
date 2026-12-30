@@ -31,18 +31,17 @@ export class DocumentsComponent implements OnInit {
     });
   }
 
-  onFileSelected(event: any) {
+  onFileSelected(event: any, existingFilename?: string) {
     const file: File = event.target.files && event.target.files[0];
     if (!file) return;
     const orgId = this.auth.getOrgId();
     if (!orgId) return;
-    // delete existing chunks for same filename then upload
-    this.api.deleteDocument(orgId, file.name).subscribe({
+    const targetToDelete = existingFilename || file.name;
+    this.api.deleteDocument(orgId, targetToDelete).subscribe({
       next: () => {
         this.api.uploadDocument(orgId, file).subscribe({ next: () => this.loadDocs(), error: (e) => console.error(e) });
       },
       error: (e) => {
-        // if delete fails, still try upload
         console.error(e);
         this.api.uploadDocument(orgId, file).subscribe({ next: () => this.loadDocs(), error: (er) => console.error(er) });
       }

@@ -1,7 +1,6 @@
 import json
 import redis
 import psycopg
-import ssl
 from celery import Celery
 from config import settings
 import agent_core

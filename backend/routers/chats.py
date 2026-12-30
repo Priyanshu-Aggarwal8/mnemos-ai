@@ -4,7 +4,7 @@ from database import get_db
 import models
 import schemas
 from security import require_organization
-from sqlalchemy import select, delete, update
+from sqlalchemy import select
 from uuid import UUID
 
 router = APIRouter(prefix="/chats", tags=["Chats"])

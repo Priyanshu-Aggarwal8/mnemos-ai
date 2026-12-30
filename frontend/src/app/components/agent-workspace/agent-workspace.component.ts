@@ -184,8 +184,8 @@ export class AgentWorkspaceComponent implements OnInit, OnDestroy {
 
     this.routerSub = this.router.events
       .pipe(filter((e): e is NavigationEnd => e instanceof NavigationEnd))
-      .subscribe(() => {
-        if (this.orgId) {
+      .subscribe((e) => {
+        if (this.orgId && e.urlAfterRedirects.startsWith('/workspace')) {
           this.loadAgents();
           this.refreshTools();
         }
@@ -435,12 +435,11 @@ export class AgentWorkspaceComponent implements OnInit, OnDestroy {
 
   renderMessage(content: string, isStreaming?: boolean): SafeHtml {
     if (!content) return '' as any;
-    // Escape HTML
+    // Escape HTML once before inserting markup
     const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-    // Simple markdown-like conversion: headings, lists, code blocks
     let out = esc(content);
-    // code blocks
-    out = out.replace(/```([\s\S]*?)```/g, (m, p1) => '<pre><code>' + esc(p1) + '</code></pre>');
+    // code blocks (already HTML-escaped above)
+    out = out.replace(/```([\s\S]*?)```/g, (_m, p1) => '<pre><code>' + p1 + '</code></pre>');
     // headings
     out = out.replace(/^###### (.*)$/gm, '<h6>$1</h6>');
     out = out.replace(/^##### (.*)$/gm, '<h5>$1</h5>');
@@ -544,6 +543,18 @@ export class AgentWorkspaceComponent implements OnInit, OnDestroy {
       this.updateLatestAgentMessage(data.result, false);
       this.isExecuting = false;
       this.stream.disconnect();
+    } else if (data.status === 'failed' || data.status === 'error') {
+      this.pendingApproval = null;
+      this.updateLatestAgentMessage(
+        `Error: ${data.error || data.message || 'Agent execution failed.'}`,
+        false
+      );
+      this.isExecuting = false;
+      this.stream.disconnect();
+    } else if (data.status === 'closed' && this.isExecuting) {
+      this.pendingApproval = null;
+      this.updateLatestAgentMessage('Error: WebSocket connection closed before completion.', false);
+      this.isExecuting = false;
     }
   }
 

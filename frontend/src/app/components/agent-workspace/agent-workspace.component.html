@@ -27,7 +27,7 @@
               <li *ngFor="let d of documents" class="flex items-center justify-between p-2 rounded hover:bg-panel transition-colors">
                 <div class="min-w-0">
                   <div class="text-sm font-medium truncate">{{ d.filename }}</div>
-                  <div class="text-xs muted">{{ d.count }} chunks</div>
+                  <div class="text-xs muted">{{ d.chunks ?? d.count }} chunks</div>
                 </div>
                 <button (click)="deleteDocument(d.filename)" class="text-xs flex-shrink-0 ml-2" style="color:var(--danger);">Delete</button>
               </li>

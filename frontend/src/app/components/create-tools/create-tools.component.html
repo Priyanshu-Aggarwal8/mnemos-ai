@@ -3,7 +3,7 @@
     <header class="page-header">
       <div>
         <h1 class="page-title">Create Custom Tool</h1>
-        <p class="page-subtitle">Build Python tools validated in an isolated WASM-style sandbox before they can be used by agents.</p>
+        <p class="page-subtitle">Build Python tools validated in an isolated Python subprocess sandbox before they can be used by agents.</p>
       </div>
       <a routerLink="/workspace" class="btn-ghost">← Back to Workspace</a>
     </header>
@@ -59,6 +59,9 @@
         </div>
         <ul *ngIf="sandboxReport.issues?.length" class="text-xs muted list-disc pl-5 space-y-1">
           <li *ngFor="let issue of sandboxReport.issues">{{ issue }}</li>
+        </ul>
+        <ul *ngIf="sandboxReport.hints?.length" class="text-xs muted list-disc pl-5 space-y-1 mt-2">
+          <li *ngFor="let hint of sandboxReport.hints">{{ hint }}</li>
         </ul>
         <p *ngIf="sandboxReport.test_output" class="text-xs mt-2"><strong>Output:</strong> {{ sandboxReport.test_output }}</p>
         <p *ngIf="sandboxReport.test_error" class="text-xs mt-2 text-danger">{{ sandboxReport.test_error }}</p>

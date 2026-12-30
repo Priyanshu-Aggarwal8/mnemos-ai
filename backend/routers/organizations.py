@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.future import select
 from database import get_db
 import models
@@ -46,7 +47,12 @@ async def create_organization(
     db.add(current_user)
     
     await db.commit()
-    return {"message": "Workspace created successfully.", "org_id": str(new_org.id)}
+    return {
+        "id": str(new_org.id),
+        "name": new_org.name,
+        "org_id": str(new_org.id),
+        "message": "Workspace created successfully.",
+    }
 
 @router.post("/{org_id}/join")
 async def join_organization(
@@ -92,8 +98,15 @@ async def add_secret(
     )
     
     db.add(new_secret)
-    await db.commit()
-    
+    try:
+        await db.commit()
+    except IntegrityError:
+        await db.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail="An API key already exists for this organization. Update or delete it first.",
+        )
+
     return {"message": "Key securely stored.", "key_preview": preview}
 
 @router.get("/{org_id}/secrets", response_model=list[schemas.SecretResponse])

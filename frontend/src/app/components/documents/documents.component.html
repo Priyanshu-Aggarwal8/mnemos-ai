@@ -19,7 +19,7 @@
         <div class="flex items-center gap-2 flex-shrink-0">
           <label class="px-3 py-1 btn-accent rounded cursor-pointer text-sm">
             Replace
-            <input type="file" accept="application/pdf" (change)="onFileSelected($event)" class="hidden" />
+            <input type="file" accept="application/pdf" (change)="onFileSelected($event, d.filename)" class="hidden" />
           </label>
           <button (click)="confirmDelete(d.filename)" class="px-3 py-1 btn-danger rounded text-sm">Delete</button>
         </div>

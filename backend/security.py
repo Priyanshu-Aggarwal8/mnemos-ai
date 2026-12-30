@@ -1,3 +1,5 @@
+from pathlib import Path
+import os
 import firebase_admin
 from firebase_admin import credentials, auth
 from fastapi import Depends, HTTPException, status
@@ -6,19 +8,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 from database import get_db
 import models
-import os
-import json
-import firebase_admin
-from firebase_admin import credentials
-
-import os
-import json
-import firebase_admin
-from firebase_admin import credentials
 
 if not firebase_admin._apps:
-    cred = credentials.Certificate("firebase-adminsdk.json")
-
+    cred_path = os.getenv("GOOGLE_APPLICATION_CREDENTIALS") or str(
+        Path(__file__).resolve().parent / "firebase-adminsdk.json"
+    )
+    cred = credentials.Certificate(cred_path)
     firebase_admin.initialize_app(cred)
 
 security = HTTPBearer()

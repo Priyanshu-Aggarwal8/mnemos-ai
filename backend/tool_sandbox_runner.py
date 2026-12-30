@@ -1,6 +1,8 @@
 """Isolated subprocess entrypoint for custom tool sandbox tests and runtime execution."""
+import contextlib
 import importlib
 import inspect
+import io
 import json
 import sys
 
@@ -139,11 +141,13 @@ def _execute(payload: dict) -> dict:
     code = payload.get("code", "")
     test_input = payload.get("test_input", "sandbox-test")
     namespace: dict = {"__builtins__": SAFE_BUILTINS}
-    exec(compile(code, "<tool>", "exec"), namespace, namespace)
-    run_fn = _find_run_callable(namespace)
-    if not run_fn:
-        return {"ok": False, "error": "No callable found to execute."}
-    result = _call_with_args(run_fn, test_input)
+    captured = io.StringIO()
+    with contextlib.redirect_stdout(captured):
+        exec(compile(code, "<tool>", "exec"), namespace, namespace)
+        run_fn = _find_run_callable(namespace)
+        if not run_fn:
+            return {"ok": False, "error": "No callable found to execute."}
+        result = _call_with_args(run_fn, test_input)
     if not isinstance(result, str):
         result = str(result)
     if len(result) > 8000:

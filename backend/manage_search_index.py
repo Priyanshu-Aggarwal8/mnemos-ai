@@ -60,7 +60,8 @@ async def create_index():
 
 async def rebuild_index():
     """Rebuild existing IVFFlat index (useful after bulk uploads)."""
-    async with engine.begin() as conn:
+    async with engine.connect() as conn:
+        conn = await conn.execution_options(isolation_level="AUTOCOMMIT")
         print("Rebuilding IVFFlat index...")
         try:
             await conn.execute(text(REBUILD_INDEX_QUERY))

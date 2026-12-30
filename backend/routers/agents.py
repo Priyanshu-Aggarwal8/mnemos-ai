@@ -1,5 +1,4 @@
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect, Depends, HTTPException
-from pydantic import BaseModel
 import redis.asyncio as aioredis
 import json
 from config import settings
@@ -21,13 +20,6 @@ router = APIRouter(
     prefix="/agents",
     tags=["Agents"]
 )
-
-
-class AgentRunRequest(BaseModel):
-    org_id: str
-    agent_id: str
-    session_id: str
-    prompt: str
 
 
 def _agent_to_response(agent: models.AgentDefinition, tool_ids: list) -> schemas.AgentDefinitionResponse:
@@ -88,7 +80,7 @@ async def list_agent_definitions(
 
 @router.post("/run")
 async def run_agent(
-    request: AgentRunRequest,
+    request: schemas.AgentRunRequest,
     current_user: models.User = Depends(require_organization),
     db: AsyncSession = Depends(get_db),
 ):
@@ -151,7 +143,7 @@ async def websocket_endpoint(websocket: WebSocket, task_id: str):
                 await websocket.send_text(data)
 
                 payload = json.loads(data)
-                if payload.get("status") == "completed":
+                if payload.get("status") in {"completed", "failed"}:
                     break
 
     except WebSocketDisconnect:

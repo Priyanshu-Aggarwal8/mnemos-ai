@@ -1,6 +1,6 @@
 import json
+import logging
 import redis
-import ssl
 import psycopg
 from dotenv import load_dotenv
 
@@ -14,8 +14,19 @@ from config import settings
 from tool_sandbox import execute_tool_safely
 from tool_approval import request_tool_approval
 
+logger = logging.getLogger(__name__)
 redis_client = redis.from_url(settings.redis_url)
 sync_db_url = settings.database_url.replace("+asyncpg", "")
+_embeddings_model = None
+_checkpointer_initialized = False
+
+
+def _get_embeddings_model():
+    global _embeddings_model
+    if _embeddings_model is None:
+        from langchain_huggingface import HuggingFaceEmbeddings
+        _embeddings_model = HuggingFaceEmbeddings(model_name="all-MiniLM-L6-v2")
+    return _embeddings_model
 
 
 def _load_agent_config(org_id: str, agent_id: str | None) -> tuple[str, str, str]:
@@ -47,7 +58,9 @@ def _load_agent_config(org_id: str, agent_id: str | None) -> tuple[str, str, str
     return default_system, default_model, default_purpose
 
 
-def _requires_approval_flag(value: str | None) -> bool:
+def _requires_approval_flag(value: object) -> bool:
+    if isinstance(value, bool):
+        return value
     return str(value or "").lower() in {"true", "1", "yes"}
 
 
@@ -68,8 +81,6 @@ def run_agent_workflow(
     @tool
     def search_company_documents(query: str) -> str:
         """Search the company's private uploaded documents. Use this whenever the user asks about specific company knowledge, files, or reports."""
-        from langchain_huggingface import HuggingFaceEmbeddings
-        
         _, approved = request_tool_approval(
             task_id=task_id,
             channel_name=channel_name,
@@ -81,7 +92,7 @@ def run_agent_workflow(
         if not approved:
             return "Error: Document search denied by user."
 
-        embeddings_model = HuggingFaceEmbeddings(model_name="all-MiniLM-L6-v2")
+        embeddings_model = _get_embeddings_model()
         query_vector = embeddings_model.embed_query(query)
         vector_str = f"[{','.join(map(str, query_vector))}]"
 
@@ -127,7 +138,7 @@ def run_agent_workflow(
 
             for t_id, t_name, t_desc, t_code, risk_tier, requires_approval, sandbox_status in custom_db_tools:
                 if sandbox_status != "passed":
-                    print(f"AGENT TOOL: Skipping unvalidated tool -> {t_name}")
+                    logger.warning("Skipping unvalidated custom tool: %s", t_name)
                     continue
 
                 needs_approval = _requires_approval_flag(requires_approval) or risk_tier in {
@@ -172,15 +183,18 @@ def run_agent_workflow(
                     description=t_desc,
                 )
                 tools.append(dynamic_tool)
-                print(f"AGENT TOOL: Loaded sandboxed custom tool -> {t_name} ({risk_tier})")
+                logger.info("Loaded sandboxed custom tool: %s (%s)", t_name, risk_tier)
 
     redis_client.publish(channel_name, json.dumps({"status": "started", "message": "Agent initialized..."}))
 
     final_message = ""
 
+    global _checkpointer_initialized
     with psycopg.connect(sync_db_url, autocommit=True) as conn:
         checkpointer = PostgresSaver(conn)
-        checkpointer.setup()
+        if not _checkpointer_initialized:
+            checkpointer.setup()
+            _checkpointer_initialized = True
 
         agent_executor = create_react_agent(llm, tools, checkpointer=checkpointer)
         config = {"configurable": {"thread_id": session_id}}
@@ -195,8 +209,12 @@ def run_agent_workflow(
                     if "messages" in node_data and len(node_data["messages"]) > 0:
                         raw_content = node_data["messages"][-1].content
                         if isinstance(raw_content, list):
-                            final_message = raw_content[0].get("text", str(raw_content))
-                        else:
+                            text_parts = [
+                                part.get("text", "") if isinstance(part, dict) else str(part)
+                                for part in raw_content
+                            ]
+                            final_message = "".join(text_parts) or final_message
+                        elif raw_content:
                             final_message = raw_content
 
                 elif node_name == "tools":

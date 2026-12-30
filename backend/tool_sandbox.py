@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import ast
-import inspect
 import json
 import subprocess
 import sys
@@ -142,10 +141,17 @@ class _ToolAstVisitor(ast.NodeVisitor):
         self.generic_visit(node)
 
     def visit_Attribute(self, node: ast.Attribute) -> None:
+        if node.attr.startswith("__") and node.attr.endswith("__"):
+            self.issues.append(f"Forbidden dunder attribute access: {node.attr}")
         lowered = node.attr.lower()
         for keyword in SENSITIVE_KEYWORDS:
             if keyword in lowered:
                 self.sensitive_hits.add(keyword)
+        self.generic_visit(node)
+
+    def visit_Name(self, node: ast.Name) -> None:
+        if node.id in {"__builtins__", "__loader__", "__spec__", "__file__", "__import__"}:
+            self.issues.append(f"Forbidden identifier access: {node.id}")
         self.generic_visit(node)
 
     def visit_Constant(self, node: ast.Constant) -> None:

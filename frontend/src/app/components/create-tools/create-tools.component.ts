@@ -127,7 +127,7 @@ export class CreateToolsComponent implements OnInit {
     if (!orgId || !this.toolName.trim() || !this.toolCode.trim()) return;
 
     if (!this.sandboxPassed) {
-      this.toast.push('Run the WASM sandbox security test before saving', 'error');
+      this.toast.push('Run the sandbox security test before saving', 'error');
       return;
     }
 

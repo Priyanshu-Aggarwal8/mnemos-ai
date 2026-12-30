@@ -6,7 +6,8 @@ import { AuthService } from './auth.service';
 
 export interface Organization {
   id: string;
-  name: string;
+  name?: string;
+  org_id?: string;
 }
 
 export interface CustomTool {
@@ -28,6 +29,7 @@ export interface ToolSandboxReport {
   issues: string[];
   test_output?: string | null;
   test_error?: string | null;
+  hints?: string[];
 }
 
 export interface ToolApprovalRequest {
@@ -125,13 +127,11 @@ export class ApiService {
   }
 
   // Custom Tool Management
-  getCustomTools(orgId?: string): Observable<CustomTool[]> {
-    const id = orgId || this.getOrgId();
+  getCustomTools(_orgId?: string): Observable<CustomTool[]> {
     return this.http.get<CustomTool[]>(`${this.baseUrl}/tools`);
   }
 
-  createCustomTool(orgId: string | undefined, name: string, description: string, pythonCode: string): Observable<CustomTool> {
-    const id = orgId || this.getOrgId();
+  createCustomTool(_orgId: string | undefined, name: string, description: string, pythonCode: string): Observable<CustomTool> {
     return this.http.post<CustomTool>(`${this.baseUrl}/tools`, {
       name: name,
       description: description,
@@ -140,7 +140,6 @@ export class ApiService {
   }
 
   updateCustomTool(toolId: string, name: string, description: string, pythonCode: string): Observable<CustomTool> {
-    const orgId = this.getOrgId();
     return this.http.put<CustomTool>(`${this.baseUrl}/tools/${toolId}`, {
       name: name,
       description: description,
@@ -149,7 +148,6 @@ export class ApiService {
   }
 
   deleteCustomTool(toolId: string): Observable<any> {
-    const orgId = this.getOrgId(); // Ensure orgId is present
     return this.http.delete(`${this.baseUrl}/tools/${toolId}`);
   }
 
@@ -173,8 +171,7 @@ export class ApiService {
     });
   }
 
-  uploadDocument(orgId?: string, file?: File): Observable<any> {
-    const id = orgId || this.getOrgId();
+  uploadDocument(_orgId?: string, file?: File): Observable<any> {
     const formData = new FormData();
     if (file) {
       formData.append('file', file, file.name);
@@ -183,14 +180,11 @@ export class ApiService {
   }
 
   // Document management
-  getDocuments(orgId?: string): Observable<any[]> {
-    const id = orgId || this.getOrgId();
-    return this.http.get<any[]>(`${this.baseUrl}/documents?org_id=${id}`);
+  getDocuments(_orgId?: string): Observable<any[]> {
+    return this.http.get<any[]>(`${this.baseUrl}/documents`);
   }
 
-  deleteDocument(orgId: string, filename: string): Observable<any> {
-    const id = orgId || this.getOrgId();
-    // Deletion is scoped server-side by current user org, filename param is required
+  deleteDocument(_orgId: string, filename: string): Observable<any> {
     return this.http.delete(`${this.baseUrl}/documents?filename=${encodeURIComponent(filename)}`);
   }
 
@@ -247,13 +241,11 @@ export class ApiService {
   }
 
   // Saved Chats
-  getSavedChats(orgId?: string): Observable<any[]> {
-    const id = orgId || this.getOrgId();
-    return this.http.get<any[]>(`${this.baseUrl}/chats?org_id=${id}`);
+  getSavedChats(_orgId?: string): Observable<any[]> {
+    return this.http.get<any[]>(`${this.baseUrl}/chats`);
   }
 
-  saveChat(orgId: string | undefined, title: string, content: string, agentId?: string, sessionId?: string): Observable<any> {
-    const id = orgId || this.getOrgId();
+  saveChat(_orgId: string | undefined, title: string, content: string, agentId?: string, sessionId?: string): Observable<any> {
     return this.http.post<any>(`${this.baseUrl}/chats`, {
       title,
       content,

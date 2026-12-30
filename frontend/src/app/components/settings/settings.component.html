@@ -94,35 +94,6 @@
           </div>
         </section>
 
-        <!-- Workspace preferences -->
-        <section *ngIf="!isOnboarding" class="settings-section card p-8 rounded-2xl">
-          <div class="settings-section__head">
-            <div class="settings-section__icon settings-section__icon--accent">⚙</div>
-            <div>
-              <h3 class="settings-section__title">Workspace</h3>
-              <p class="settings-section__desc muted">Tune how the workspace behaves for you.</p>
-            </div>
-          </div>
-
-          <div class="settings-toggle-list">
-            <label class="settings-toggle">
-              <div>
-                <div class="settings-toggle__label">Stream agent responses</div>
-                <div class="settings-toggle__hint muted">Show tokens as they arrive in chat</div>
-              </div>
-              <input type="checkbox" [(ngModel)]="streamResponses" (ngModelChange)="onStreamResponsesChange()" />
-            </label>
-
-            <label class="settings-toggle">
-              <div>
-                <div class="settings-toggle__label">Compact sidebar panels</div>
-                <div class="settings-toggle__hint muted">Prefer narrower tool and agent sidebars</div>
-              </div>
-              <input type="checkbox" [(ngModel)]="compactSidebar" (ngModelChange)="onCompactSidebarChange()" />
-            </label>
-          </div>
-        </section>
-
         <!-- Account -->
         <section *ngIf="!isOnboarding" class="settings-section card p-8 rounded-2xl">
           <div class="settings-section__head">
@@ -189,7 +160,7 @@
                 {{ isOnboarding ? 'Step 2: Add Your API Key' : 'API Keys (BYOK)' }}
               </h3>
               <p class="settings-section__desc muted">
-                {{ isOnboarding ? 'Provide your own LLM API key. Keys are encrypted with AES-256.' : 'Securely store LLM provider keys for your organization.' }}
+                {{ isOnboarding ? 'Provide your own LLM API key. Keys are encrypted with Fernet (AES-128-CBC + HMAC-SHA256).' : 'Securely store LLM provider keys for your organization.' }}
               </p>
             </div>
           </div>
