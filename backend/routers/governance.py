@@ -2,9 +2,11 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 import httpx
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel
 from sqlalchemy import desc, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -186,3 +188,116 @@ async def list_approvals(
         }
         for r in rows
     ]
+
+
+class OllamaPullRequest(BaseModel):
+    model: str
+
+
+class EmbedRouteLoadRequest(BaseModel):
+    model_id: str
+    precision: str = "q4_k"
+
+
+@router.post("/ollama/pull")
+async def pull_ollama_model(
+    payload: OllamaPullRequest,
+    current_user: models.User = Depends(require_organization),
+):
+    """Pull a quantized open-source model into the local Ollama runtime."""
+    model_name = payload.model.strip()
+    if not model_name or len(model_name) > 120:
+        raise HTTPException(status_code=400, detail="Valid Ollama model name is required.")
+
+    base = (settings.ollama_base_url or "http://127.0.0.1:11434/v1").rstrip("/")
+    native_base = base[:-3] if base.endswith("/v1") else base
+    url = f"{native_base}/api/pull"
+
+    try:
+        async with httpx.AsyncClient(timeout=180.0) as client:
+            resp = await client.post(url, json={"name": model_name, "stream": False})
+            if resp.status_code >= 400:
+                raise HTTPException(status_code=502, detail=f"Ollama returned HTTP {resp.status_code}: {resp.text[:300]}")
+            data = resp.json()
+    except httpx.HTTPError as exc:
+        raise HTTPException(status_code=502, detail=f"Ollama runtime unreachable at {native_base}: {exc}")
+
+    return {"model": model_name, "status": data.get("status", "success"), "raw": data}
+
+
+@router.get("/embedroute/local-models")
+async def list_embedroute_local_models(
+    current_user: models.User = Depends(require_organization),
+):
+    """List local model folders available for hot-loading into EmbedRoute."""
+    root = Path(settings.embedroute_models_dir)
+    if not root.exists() or not root.is_dir():
+        return {"models_dir": str(root), "exists": False, "models": []}
+
+    found = []
+    for child in sorted(root.iterdir()):
+        if not child.is_dir():
+            continue
+        onnx_files = list(child.rglob("*.onnx"))
+        gguf_files = list(child.rglob("*.gguf"))
+        found.append(
+            {
+                "id": child.name,
+                "path": str(child),
+                "has_onnx": len(onnx_files) > 0,
+                "has_gguf": len(gguf_files) > 0,
+            }
+        )
+    return {"models_dir": str(root), "exists": True, "models": found}
+
+
+@router.post("/embedroute/load")
+async def load_embedroute_model(
+    payload: EmbedRouteLoadRequest,
+    current_user: models.User = Depends(require_organization),
+):
+    """Hot-load a local model folder into EmbedRoute with the requested precision hint."""
+    if not settings.embedroute_url:
+        raise HTTPException(status_code=400, detail="EMBEDROUTE_URL is not configured.")
+
+    model_id = payload.model_id.strip()
+    if not model_id or "/" in model_id or "\\" in model_id or ".." in model_id:
+        raise HTTPException(status_code=400, detail="Invalid model_id.")
+
+    root = Path(settings.embedroute_models_dir).resolve()
+    target_dir = (root / model_id).resolve()
+    if not str(target_dir).startswith(str(root)) or not target_dir.is_dir():
+        raise HTTPException(status_code=404, detail=f"Model folder '{model_id}' not found in {root}.")
+
+    # Pick preferred weight file matching precision if available
+    prec = payload.precision.lower().strip()
+    candidates = sorted(list(target_dir.rglob("*.onnx")) + list(target_dir.rglob("*.gguf")))
+    if not candidates:
+        raise HTTPException(status_code=400, detail=f"No .onnx or .gguf weight file found inside '{model_id}'.")
+
+    chosen = next(
+        (p for p in candidates if prec in p.name.lower()),
+        candidates[0],
+    )
+    vocab = next((p for p in target_dir.rglob("tokenizer.json")), None) or next(
+        (p for p in target_dir.rglob("vocab.txt")), None
+    )
+    cfg = next((p for p in target_dir.rglob("config.json")), None)
+
+    spec: dict[str, str] = {"id": model_id, "model_path": str(chosen)}
+    if vocab:
+        spec["vocab_path"] = str(vocab)
+    if cfg:
+        spec["config_path"] = str(cfg)
+
+    url = f"{settings.embedroute_url.rstrip('/')}/v1/models/load"
+    try:
+        async with httpx.AsyncClient(timeout=60.0) as client:
+            resp = await client.post(url, json=spec)
+            if resp.status_code >= 400:
+                raise HTTPException(status_code=502, detail=f"EmbedRoute HTTP {resp.status_code}: {resp.text[:300]}")
+            data = resp.json() if resp.content else {"status": "loaded"}
+    except httpx.HTTPError as exc:
+        raise HTTPException(status_code=502, detail=f"Could not reach EmbedRoute at {url}: {exc}")
+
+    return {"model_id": model_id, "precision": prec, "weight_file": chosen.name, "result": data}

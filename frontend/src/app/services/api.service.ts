@@ -443,6 +443,53 @@ export class ApiService {
     return this.http.post<McpServer>(`${this.baseUrl}/mcp/servers/${serverId}/discover`, {});
   }
 
+  callMcpTool(serverId: string, toolName: string, args: Record<string, any> = {}): Observable<{ tool_name: string; output: string }> {
+    return this.http.post<{ tool_name: string; output: string }>(
+      `${this.baseUrl}/mcp/servers/${serverId}/call`,
+      { tool_name: toolName, arguments: args }
+    );
+  }
+
+  cancelAgentTask(taskId: string): Observable<any> {
+    return this.http.post(`${this.baseUrl}/agents/tasks/${taskId}/cancel`, {});
+  }
+
+  exportAgentPack(agentId: string): Observable<any> {
+    return this.http.get<any>(`${this.baseUrl}/agents/${agentId}/export`);
+  }
+
+  importAgentPack(pack: any): Observable<AgentDefinition> {
+    return this.http.post<AgentDefinition>(`${this.baseUrl}/agents/import`, pack);
+  }
+
+  pullOllamaModel(model: string): Observable<any> {
+    return this.http.post(`${this.baseUrl}/governance/ollama/pull`, { model });
+  }
+
+  getEmbedRouteLocalModels(): Observable<{ models_dir: string; exists: boolean; models: any[] }> {
+    return this.http.get<{ models_dir: string; exists: boolean; models: any[] }>(`${this.baseUrl}/governance/embedroute/local-models`);
+  }
+
+  loadEmbedRouteModel(modelId: string, precision: string = 'q4_k'): Observable<any> {
+    return this.http.post(`${this.baseUrl}/governance/embedroute/load`, { model_id: modelId, precision });
+  }
+
+  getTriggers(): Observable<any[]> {
+    return this.http.get<any[]>(`${this.baseUrl}/triggers`);
+  }
+
+  createTrigger(payload: { agent_id: string; name: string; trigger_type: string; cron_expr?: string; default_prompt: string }): Observable<any> {
+    return this.http.post<any>(`${this.baseUrl}/triggers`, payload);
+  }
+
+  toggleTrigger(triggerId: string, enabled: boolean): Observable<any> {
+    return this.http.patch<any>(`${this.baseUrl}/triggers/${triggerId}`, { enabled });
+  }
+
+  deleteTrigger(triggerId: string): Observable<any> {
+    return this.http.delete<any>(`${this.baseUrl}/triggers/${triggerId}`);
+  }
+
   deleteAgent(agentId: string): Observable<any> {
     return this.http.delete(`${this.baseUrl}/agents/${agentId}`);
   }

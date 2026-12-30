@@ -1,17 +1,22 @@
 """Unified API router for Persistent Chat Sessions, Harness Runs/Spans Audit Chain, Skills, and Hooks."""
 from __future__ import annotations
 
+import hashlib
+import hmac
 import json
+import secrets
 import uuid
+from datetime import datetime, timezone
 from typing import Optional
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
 from pydantic import BaseModel
 from sqlalchemy import desc, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 import models
+import worker
 from database import get_db
 from harness.audit_chain import verify_chain
 from security import require_organization
@@ -433,3 +438,162 @@ async def delete_hook(
     await db.delete(hk)
     await db.commit()
     return {"message": "Hook deleted."}
+
+
+# ---------- Scheduled / Webhook Triggers ----------
+
+class TriggerCreate(BaseModel):
+    agent_id: UUID
+    name: str
+    trigger_type: str = "webhook"  # webhook | cron
+    cron_expr: Optional[str] = None
+    default_prompt: str = "Run scheduled agent check."
+    enabled: bool = True
+
+
+class TriggerToggle(BaseModel):
+    enabled: bool
+
+
+def _verify_webhook_signature(secret: str, body: bytes, signature: str | None) -> bool:
+    if not signature:
+        return False
+    provided = signature.strip()
+    if provided.lower().startswith("sha256="):
+        provided = provided[7:].strip()
+    expected = hmac.new(secret.encode("utf-8"), body, hashlib.sha256).hexdigest()
+    return hmac.compare_digest(expected, provided)
+
+
+def _trigger_to_dict(t: models.AgentTrigger) -> dict:
+    return {
+        "id": str(t.id),
+        "agent_id": str(t.agent_id),
+        "name": t.name,
+        "trigger_type": t.trigger_type,
+        "cron_expr": t.cron_expr,
+        "secret_hmac": t.secret_hmac,
+        "default_prompt": t.default_prompt,
+        "enabled": bool(t.enabled),
+        "webhook_path": f"/webhooks/{t.id}",
+        "last_run_at": t.last_run_at.isoformat() if t.last_run_at else None,
+        "created_at": t.created_at.isoformat() if t.created_at else None,
+    }
+
+
+@router.get("/triggers")
+async def list_triggers(
+    current_user: models.User = Depends(require_organization),
+    db: AsyncSession = Depends(get_db),
+):
+    stmt = (
+        select(models.AgentTrigger)
+        .where(models.AgentTrigger.org_id == current_user.org_id)
+        .order_by(desc(models.AgentTrigger.created_at))
+    )
+    rows = (await db.execute(stmt)).scalars().all()
+    return [_trigger_to_dict(r) for r in rows]
+
+
+@router.post("/triggers")
+async def create_trigger(
+    payload: TriggerCreate,
+    current_user: models.User = Depends(require_organization),
+    db: AsyncSession = Depends(get_db),
+):
+    agent = await db.get(models.AgentDefinition, payload.agent_id)
+    if not agent or agent.org_id != current_user.org_id:
+        raise HTTPException(status_code=404, detail="Agent not found.")
+
+    ttype = payload.trigger_type.lower().strip()
+    if ttype not in ("webhook", "cron"):
+        raise HTTPException(status_code=400, detail="trigger_type must be 'webhook' or 'cron'.")
+
+    trig = models.AgentTrigger(
+        org_id=current_user.org_id,
+        agent_id=payload.agent_id,
+        name=payload.name.strip() or "Agent Trigger",
+        trigger_type=ttype,
+        cron_expr=payload.cron_expr.strip() if payload.cron_expr else None,
+        secret_hmac=secrets.token_hex(24),
+        default_prompt=payload.default_prompt.strip() or "Run scheduled agent check.",
+        enabled=bool(payload.enabled),
+    )
+    db.add(trig)
+    await db.commit()
+    await db.refresh(trig)
+    return _trigger_to_dict(trig)
+
+
+@router.patch("/triggers/{trigger_id}")
+async def toggle_trigger(
+    trigger_id: UUID,
+    payload: TriggerToggle,
+    current_user: models.User = Depends(require_organization),
+    db: AsyncSession = Depends(get_db),
+):
+    trig = await db.get(models.AgentTrigger, trigger_id)
+    if not trig or trig.org_id != current_user.org_id:
+        raise HTTPException(status_code=404, detail="Trigger not found.")
+    trig.enabled = bool(payload.enabled)
+    await db.commit()
+    await db.refresh(trig)
+    return _trigger_to_dict(trig)
+
+
+@router.delete("/triggers/{trigger_id}")
+async def delete_trigger(
+    trigger_id: UUID,
+    current_user: models.User = Depends(require_organization),
+    db: AsyncSession = Depends(get_db),
+):
+    trig = await db.get(models.AgentTrigger, trigger_id)
+    if not trig or trig.org_id != current_user.org_id:
+        raise HTTPException(status_code=404, detail="Trigger not found.")
+    await db.delete(trig)
+    await db.commit()
+    return {"message": "Trigger deleted."}
+
+
+@router.post("/webhooks/{trigger_id}")
+async def receive_webhook(
+    trigger_id: UUID,
+    request: Request,
+    x_mnemos_signature: Optional[str] = Header(default=None),
+    db: AsyncSession = Depends(get_db),
+):
+    trig = await db.get(models.AgentTrigger, trigger_id)
+    if not trig or not trig.enabled:
+        raise HTTPException(status_code=404, detail="Trigger not found or disabled.")
+
+    raw_body = await request.body()
+    if not _verify_webhook_signature(trig.secret_hmac, raw_body, x_mnemos_signature):
+        raise HTTPException(status_code=401, detail="Invalid X-Mnemos-Signature HMAC digest.")
+
+    prompt = trig.default_prompt
+    if raw_body:
+        try:
+            body_json = json.loads(raw_body.decode("utf-8"))
+            if isinstance(body_json, dict) and body_json.get("prompt"):
+                prompt = str(body_json["prompt"])
+            elif isinstance(body_json, dict) and body_json.get("payload") is not None:
+                prompt = f"{trig.default_prompt}\n\nPayload:\n{json.dumps(body_json['payload'], indent=2)[:2000]}"
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            pass
+
+    session_id = f"webhook-{trigger_id}-{uuid.uuid4().hex[:8]}"
+    task = worker.execute_agent.delay(
+        prompt=prompt,
+        org_id=str(trig.org_id),
+        session_id=session_id,
+        agent_id=str(trig.agent_id),
+    )
+    trig.last_run_at = datetime.now(timezone.utc)
+    await db.commit()
+
+    return {
+        "status": "queued",
+        "trigger_id": str(trig.id),
+        "task_id": task.id,
+        "session_id": session_id,
+    }

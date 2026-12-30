@@ -99,6 +99,8 @@ export class AgentWorkspaceComponent implements OnInit, OnDestroy {
 
   prompt: string = '';
   isExecuting: boolean = false;
+  activeTaskId: string | null = null;
+  private hasStreamedToken = false;
   chatHistory: ChatMessage[] = [];
   errorMessage: string = '';
   pendingApproval: ToolApprovalRequest | null = null;
@@ -587,6 +589,7 @@ export class AgentWorkspaceComponent implements OnInit, OnDestroy {
     this.chatHistory.push({ role: 'user', content: userText });
     this.prompt = '';
     this.isExecuting = true;
+    this.hasStreamedToken = false;
     this.lastExecutionStatus = 'running';
     this.setTraceStep('route', 'active');
 
@@ -596,6 +599,7 @@ export class AgentWorkspaceComponent implements OnInit, OnDestroy {
     try {
       this.api.runAgent(this.orgId || undefined, this.selectedAgentId, this.sessionId, userText).subscribe({
         next: (res) => {
+          this.activeTaskId = res.task_id;
           this.stream.connect(res.task_id, res.ws_ticket);
         },
         error: (err) => {
@@ -604,6 +608,7 @@ export class AgentWorkspaceComponent implements OnInit, OnDestroy {
             'Error: Could not connect to API. ' + (err.error?.detail || err.message || '')
           );
           this.isExecuting = false;
+          this.activeTaskId = null;
         }
       });
     } catch (e) {
@@ -761,7 +766,21 @@ export class AgentWorkspaceComponent implements OnInit, OnDestroy {
       this.lastExecutionStatus = 'running';
       if (data.run_id) this.currentRunId = data.run_id;
       this.setTraceStep('llm', 'active');
-      this.updateLatestAgentMessage('Agent initialized. Thinking…');
+      if (!this.hasStreamedToken) this.updateLatestAgentMessage('Agent initialized. Thinking…');
+    } else if (data.status === 'token' && typeof data.delta === 'string') {
+      this.lastExecutionStatus = 'running';
+      this.setTraceStep('llm', 'active');
+      const lastMsg = this.chatHistory[this.chatHistory.length - 1];
+      if (lastMsg && lastMsg.role === 'agent') {
+        if (!this.hasStreamedToken) {
+          lastMsg.content = '';
+          this.hasStreamedToken = true;
+        }
+        lastMsg.content += data.delta;
+        lastMsg.isStreaming = true;
+        this.scrollToBottom();
+      }
+      return;
     } else if (data.status === 'processing') {
       this.lastExecutionStatus = 'running';
       if (data.step === 'span' && data.span) {
@@ -814,8 +833,24 @@ export class AgentWorkspaceComponent implements OnInit, OnDestroy {
       }
       this.updateLatestAgentMessage(data.result, false);
       this.isExecuting = false;
+      this.activeTaskId = null;
+      this.hasStreamedToken = false;
       this.stream.disconnect();
       this.loadSavedChats();
+    } else if (data.status === 'cancelled') {
+      this.pendingApproval = null;
+      this.lastExecutionStatus = 'idle';
+      this.resetTrace();
+      const lastMsg = this.chatHistory[this.chatHistory.length - 1];
+      if (lastMsg && lastMsg.role === 'agent') {
+        lastMsg.content = data.result || (lastMsg.content ? `${lastMsg.content}\n\n[Stopped by user]` : '[Stopped by user]');
+        lastMsg.isStreaming = false;
+        if (data.run_id) lastMsg.runId = data.run_id;
+      }
+      this.isExecuting = false;
+      this.activeTaskId = null;
+      this.hasStreamedToken = false;
+      this.stream.disconnect();
     } else if (data.status === 'failed' || data.status === 'error') {
       this.pendingApproval = null;
       this.lastExecutionStatus = 'error';
@@ -825,6 +860,8 @@ export class AgentWorkspaceComponent implements OnInit, OnDestroy {
         false
       );
       this.isExecuting = false;
+      this.activeTaskId = null;
+      this.hasStreamedToken = false;
       this.stream.disconnect();
     } else if (data.status === 'closed' && this.isExecuting) {
       this.pendingApproval = null;
@@ -832,7 +869,22 @@ export class AgentWorkspaceComponent implements OnInit, OnDestroy {
       this.setTraceStep('done', 'error');
       this.updateLatestAgentMessage('Error: WebSocket connection closed before completion.', false);
       this.isExecuting = false;
+      this.activeTaskId = null;
+      this.hasStreamedToken = false;
     }
+  }
+
+  cancelRun(): void {
+    if (!this.activeTaskId) return;
+    const tid = this.activeTaskId;
+    this.api.cancelAgentTask(tid).subscribe({
+      next: () => {
+        this.chatHistory.push({ role: 'system', content: 'Cancellation requested.' });
+      },
+      error: () => {
+        this.chatHistory.push({ role: 'system', content: 'Could not cancel task.' });
+      }
+    });
   }
 
   respondToApproval(approved: boolean): void {

@@ -1,7 +1,8 @@
-import { Component, HostListener, OnInit } from '@angular/core';
+import { Component, HostListener, OnDestroy, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { Subscription } from 'rxjs';
 import {
   ApiService,
   AgentDefinition,
@@ -10,6 +11,8 @@ import {
   CustomTool,
   McpServer
 } from '../../services/api.service';
+import { AgentStreamService } from '../../services/agent-stream.service';
+import { AuthService } from '../../services/auth.service';
 import { ToastService } from '../../services/toast.service';
 
 export type NodeKind = 'trigger' | 'agent' | 'rag' | 'skill' | 'tool' | 'mcp' | 'hook' | 'loop' | 'router';
@@ -40,8 +43,16 @@ const NODE_H = 70;
   templateUrl: './create-agent.component.html',
   styleUrl: './create-agent.component.scss'
 })
-export class CreateAgentComponent implements OnInit {
+export class CreateAgentComponent implements OnInit, OnDestroy {
   viewMode: 'canvas' | 'roster' = 'canvas';
+
+  // Live Canvas Test Run state
+  testRunPrompt = 'Hello, summarize your capabilities briefly.';
+  testRunning = false;
+  testTaskId: string | null = null;
+  testOutput = '';
+  nodeLiveStatus: Record<string, 'active' | 'done' | 'error'> = {};
+  private streamSub?: Subscription;
 
   // Agent core fields
   agentName = '';
@@ -102,7 +113,12 @@ export class CreateAgentComponent implements OnInit {
     openai_compatible: ['default']
   };
 
-  constructor(private api: ApiService, private toast: ToastService) {}
+  constructor(
+    private api: ApiService,
+    private toast: ToastService,
+    private stream: AgentStreamService,
+    private auth: AuthService
+  ) {}
 
   ngOnInit(): void {
     this.initDefaultGraph();
@@ -110,6 +126,12 @@ export class CreateAgentComponent implements OnInit {
     this.loadTools();
     this.loadMcpServers();
     this.loadSkillsAndHooks();
+    this.streamSub = this.stream.messages$.subscribe((data) => this.handleTestStream(data));
+  }
+
+  ngOnDestroy(): void {
+    this.streamSub?.unsubscribe();
+    this.stream.disconnect();
   }
 
   get modelOptions(): string[] {
@@ -468,5 +490,100 @@ export class CreateAgentComponent implements OnInit {
         .map((t) => t.name)
         .join(', ') || `${agent.tool_ids.length} tool(s)`
     );
+  }
+
+  exportCurrentPack(): void {
+    if (!this.editingAgentId) return;
+    this.api.exportAgentPack(this.editingAgentId).subscribe({
+      next: (pack) => {
+        const blob = new Blob([JSON.stringify(pack, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${(this.agentName || 'agent').toLowerCase().replace(/[^a-z0-9]+/g, '-')}.mnemos-pack.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        this.toast.push('Exported mnemos-pack.json', 'success');
+      },
+      error: () => this.toast.push('Export failed', 'error')
+    });
+  }
+
+  onImportPack(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(String(reader.result || '{}'));
+        this.api.importAgentPack(parsed).subscribe({
+          next: (agent) => {
+            this.toast.push(`Imported '${agent.name}'`, 'success');
+            this.loadAgents();
+            this.editAgent(agent);
+          },
+          error: (err) => this.toast.push(err.error?.detail || 'Import failed', 'error')
+        });
+      } catch {
+        this.toast.push('Invalid JSON pack file', 'error');
+      } finally {
+        input.value = '';
+      }
+    };
+    reader.readAsText(file);
+  }
+
+  runGraphTest(): void {
+    const orgId = this.auth.getOrgId();
+    if (!orgId || !this.editingAgentId || !this.testRunPrompt.trim()) {
+      this.toast.push('Save the agent first before running a live test.', 'error');
+      return;
+    }
+    this.nodeLiveStatus = {};
+    this.testOutput = 'Running…';
+    this.testRunning = true;
+    const triggerNode = this.nodes.find((n) => n.kind === 'trigger');
+    if (triggerNode) this.nodeLiveStatus[triggerNode.id] = 'done';
+
+    const sessionId = `canvas-test-${Date.now()}`;
+    this.api.runAgent(orgId, this.editingAgentId, sessionId, this.testRunPrompt.trim()).subscribe({
+      next: (res) => {
+        this.testTaskId = res.task_id;
+        this.stream.connect(res.task_id, res.ws_ticket);
+      },
+      error: (err) => {
+        this.testRunning = false;
+        this.testOutput = err.error?.detail || 'Could not start test run.';
+      }
+    });
+  }
+
+  stopGraphTest(): void {
+    if (!this.testTaskId) return;
+    this.api.cancelAgentTask(this.testTaskId).subscribe({
+      next: () => this.toast.push('Cancellation requested', 'info')
+    });
+  }
+
+  private handleTestStream(data: any): void {
+    if (!this.testRunning && data.status !== 'node') return;
+    if (data.status === 'processing' && data.step === 'node' && data.node_id) {
+      this.nodeLiveStatus = { ...this.nodeLiveStatus, [data.node_id]: data.node_status || 'active' };
+    } else if (data.status === 'token' && typeof data.delta === 'string') {
+      this.testOutput = this.testOutput === 'Running…' ? data.delta : this.testOutput + data.delta;
+    } else if (data.status === 'completed') {
+      this.testRunning = false;
+      this.testTaskId = null;
+      this.testOutput = data.result || 'Completed.';
+      const loopNode = this.nodes.find((n) => n.kind === 'loop');
+      if (loopNode) this.nodeLiveStatus = { ...this.nodeLiveStatus, [loopNode.id]: 'done' };
+      this.stream.disconnect();
+    } else if (data.status === 'cancelled' || data.status === 'failed' || data.status === 'error') {
+      this.testRunning = false;
+      this.testTaskId = null;
+      this.testOutput = data.result || data.error || data.message || data.status;
+      this.stream.disconnect();
+    }
   }
 }

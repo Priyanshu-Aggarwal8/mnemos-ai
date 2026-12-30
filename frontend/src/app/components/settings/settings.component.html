@@ -158,7 +158,21 @@
             <div *ngIf="embedrouteStatus?.models?.length" class="text-xs font-mono muted mt-1">
               Loaded: {{ embedrouteStatus.models.join(', ') }}
             </div>
-            <div class="mt-3">
+            <div class="mt-3 flex flex-wrap items-center gap-2">
+              <select [(ngModel)]="selectedEmbedRouteModel" class="select-field text-xs py-1.5 flex-1 min-w-[140px]">
+                <option value="">Hot-load local model…</option>
+                <option *ngFor="let m of localEmbedRouteModels" [value]="m.id">{{ m.id }}</option>
+              </select>
+              <select [(ngModel)]="embedRoutePrecision" class="select-field text-xs py-1.5 w-24">
+                <option value="q4_k">q4_k</option>
+                <option value="f16_hw">f16_hw</option>
+                <option value="f32">f32</option>
+              </select>
+              <button type="button" (click)="loadLocalModel()" [disabled]="!selectedEmbedRouteModel || isLoadingModel" class="btn-accent py-1.5 px-3 text-xs">
+                {{ isLoadingModel ? 'Loading…' : 'Load' }}
+              </button>
+            </div>
+            <div class="mt-2">
               <a href="https://github.com/Priyanshu-Aggarwal8/EmbedRoute" target="_blank" rel="noopener" class="text-xs link-accent font-mono">
                 EmbedRoute Docs →
               </a>
@@ -176,7 +190,18 @@
             <div *ngIf="ollamaStatus?.models?.length" class="text-xs font-mono muted mt-1">
               Models: {{ ollamaStatus.models.join(', ') }}
             </div>
-            <div class="mt-3">
+            <div class="mt-3 flex flex-wrap items-center gap-2">
+              <input type="text" [(ngModel)]="ollamaPullModelName" placeholder="qwen2.5:1.5b" class="input-field text-xs py-1.5 flex-1 min-w-[140px] font-mono" />
+              <button type="button" (click)="pullOllama()" [disabled]="!ollamaPullModelName.trim() || isPullingOllama" class="btn-accent py-1.5 px-3 text-xs">
+                {{ isPullingOllama ? 'Pulling…' : 'Pull Model' }}
+              </button>
+            </div>
+            <div class="flex flex-wrap gap-1.5 mt-2">
+              <button *ngFor="let preset of ['qwen2.5:1.5b', 'llama3.2:1b', 'mistral:7b']" type="button" (click)="ollamaPullModelName = preset" class="btn-ghost py-0.5 px-2 text-[0.65rem] font-mono">
+                {{ preset }}
+              </button>
+            </div>
+            <div class="mt-2">
               <a href="https://ollama.com" target="_blank" rel="noopener" class="text-xs link-accent font-mono">
                 Install Ollama →
               </a>

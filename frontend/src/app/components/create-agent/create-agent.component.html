@@ -11,12 +11,25 @@
           <button type="button" [class.is-on]="viewMode === 'canvas'" (click)="viewMode = 'canvas'">Canvas</button>
           <button type="button" [class.is-on]="viewMode === 'roster'" (click)="viewMode = 'roster'">Roster ({{ savedAgents.length }})</button>
         </div>
+        <input #packInput type="file" accept="application/json" (change)="onImportPack($event)" hidden />
+        <button type="button" (click)="packInput.click()" class="btn-secondary py-2 px-3 text-xs">Import Pack</button>
+        <button *ngIf="isEditing && editingAgentId" type="button" (click)="exportCurrentPack()" class="btn-secondary py-2 px-3 text-xs">Export Pack</button>
         <button type="button" (click)="resetForm()" class="btn-secondary py-2 px-3">+ New</button>
         <button type="button" (click)="saveAgent()" [disabled]="isSaving" class="btn-accent py-2 px-4">
           {{ isSaving ? 'Saving…' : (isEditing ? 'Save Graph' : 'Create Agent') }}
         </button>
       </div>
     </header>
+
+    <!-- Live Canvas Test Run Bar -->
+    <div *ngIf="viewMode === 'canvas' && isEditing && editingAgentId" class="ab-test-bar wb-panel mb-3">
+      <input type="text" [(ngModel)]="testRunPrompt" (keydown.enter)="runGraphTest()" placeholder="Test prompt on this graph (live node highlighting)…" class="input-field text-xs py-1.5 flex-1 min-w-[200px]" />
+      <button type="button" (click)="runGraphTest()" [disabled]="testRunning || !testRunPrompt.trim()" class="btn-accent py-1.5 px-3.5 text-xs flex-shrink-0">
+        {{ testRunning ? 'Running…' : 'Test Run' }}
+      </button>
+      <button *ngIf="testRunning && testTaskId" type="button" (click)="stopGraphTest()" class="btn-danger py-1.5 px-3 text-xs flex-shrink-0">Stop</button>
+      <span *ngIf="testOutput" class="ab-test-out font-mono text-xs truncate" [title]="testOutput">{{ testOutput }}</span>
+    </div>
 
     <!-- SINGLE VISUAL BUILDER CANVAS -->
     <div *ngIf="viewMode === 'canvas'" class="ab-layout">
@@ -53,6 +66,7 @@
           <div *ngFor="let node of nodes"
                class="g-node"
                [attr.data-kind]="node.kind"
+               [attr.data-live]="nodeLiveStatus[node.id] || null"
                [class.is-sel]="selectedNodeId === node.id"
                [style.left.px]="node.x"
                [style.top.px]="node.y"

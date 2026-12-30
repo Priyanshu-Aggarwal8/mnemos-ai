@@ -134,13 +134,11 @@
           <div class="min-w-0">
             <div class="sess-hd__name truncate">{{ selectedAgent?.name || 'Agent Session' }}</div>
             <div class="sess-hd__meta truncate">
-              <span>{{ selectedAgent?.provider || 'embedroute' }}</span>
-              <span>·</span>
               <span>{{ selectedAgent?.model_name || 'no model' }}</span>
-              <span class="hidden md:inline">·</span>
-              <span class="hidden md:inline">RAG {{ documents.length }}</span>
-              <span class="hidden md:inline">·</span>
-              <span class="hidden md:inline">Tools {{ selectedAgentBoundToolNames.length }}</span>
+              <span class="hidden xl:inline">·</span>
+              <span class="hidden xl:inline">RAG {{ documents.length }}</span>
+              <span class="hidden xl:inline">·</span>
+              <span class="hidden xl:inline">Tools {{ selectedAgentBoundToolNames.length }}</span>
             </div>
           </div>
         </div>
@@ -257,6 +255,15 @@
             placeholder="Message {{ selectedAgent?.name || 'agent' }}…"
             class="sess-comp__input"
             aria-label="Send prompt to agent"></textarea>
+          <button
+            *ngIf="isExecuting && activeTaskId"
+            type="button"
+            (click)="cancelRun()"
+            class="btn-danger py-1.5 px-3 text-xs flex-shrink-0"
+            style="height: 2rem;"
+            title="Stop running agent">
+            Stop
+          </button>
           <button
             type="button"
             (click)="submitPrompt()"

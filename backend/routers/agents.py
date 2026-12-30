@@ -191,6 +191,256 @@ async def respond_tool_approval(
     }
 
 
+@router.post("/tasks/{task_id}/cancel")
+async def cancel_agent_task(
+    task_id: str,
+    current_user: models.User = Depends(require_organization),
+):
+    redis_client = aioredis.from_url(settings.redis_url)
+    try:
+        await redis_client.set(f"cancel_{task_id}", "1", ex=300)
+        await redis_client.publish(
+            f"channel_{task_id}",
+            json.dumps({"status": "cancelled", "message": "Cancellation requested by user."}),
+        )
+    finally:
+        await redis_client.aclose()
+    return {"message": "Cancellation requested", "task_id": task_id, "status": "cancelled"}
+
+
+@router.get("/{agent_id}/export")
+async def export_agent_pack(
+    agent_id: UUID,
+    current_user: models.User = Depends(require_organization),
+    db: AsyncSession = Depends(get_db),
+):
+    stmt = select(models.AgentDefinition).where(
+        (models.AgentDefinition.id == agent_id)
+        & (models.AgentDefinition.org_id == current_user.org_id)
+    )
+    agent = (await db.execute(stmt)).scalars().first()
+    if not agent:
+        raise HTTPException(status_code=404, detail="Agent not found.")
+
+    tool_ids = await get_tool_ids_for_agent(db, agent.id)
+    mcp_ids = await get_mcp_server_ids_for_agent(db, agent.id)
+
+    tools_out = []
+    if tool_ids:
+        t_rows = (
+            await db.execute(
+                select(models.CustomTool).where(
+                    models.CustomTool.id.in_(tool_ids),
+                    models.CustomTool.org_id == current_user.org_id,
+                )
+            )
+        ).scalars().all()
+        tools_out = [
+            {
+                "name": t.name,
+                "description": t.description,
+                "python_code": t.python_code,
+                "runtime": t.runtime,
+                "requires_approval": bool(t.requires_approval),
+            }
+            for t in t_rows
+        ]
+
+    mcp_out = []
+    if mcp_ids:
+        m_rows = (
+            await db.execute(
+                select(models.McpServer).where(
+                    models.McpServer.id.in_(mcp_ids),
+                    models.McpServer.org_id == current_user.org_id,
+                )
+            )
+        ).scalars().all()
+        mcp_out = [
+            {
+                "name": m.name,
+                "transport": m.transport,
+                "endpoint_url": m.endpoint_url,
+                "requires_approval": bool(m.requires_approval),
+            }
+            for m in m_rows
+        ]
+
+    skills = (
+        await db.execute(
+            select(models.AgentSkill).where(models.AgentSkill.org_id == current_user.org_id)
+        )
+    ).scalars().all()
+    hooks = (
+        await db.execute(
+            select(models.AgentHook).where(models.AgentHook.org_id == current_user.org_id)
+        )
+    ).scalars().all()
+
+    return {
+        "schema_version": "mnemos-pack/v1",
+        "agent": {
+            "name": agent.name,
+            "purpose": agent.purpose,
+            "system_prompt": agent.system_prompt,
+            "provider": agent.provider or "embedroute",
+            "model_name": agent.model_name,
+            "base_url": agent.base_url,
+            "graph_json": agent.graph_json,
+            "harness_config_json": agent.harness_config_json or "{}",
+        },
+        "tools": tools_out,
+        "mcp_servers": mcp_out,
+        "skills": [
+            {
+                "name": s.name,
+                "description": s.description,
+                "trigger_keywords": s.trigger_keywords,
+                "instructions_md": s.instructions_md,
+                "enabled": bool(s.enabled),
+            }
+            for s in skills
+        ],
+        "hooks": [
+            {
+                "name": h.name,
+                "event": h.event,
+                "hook_type": h.hook_type,
+                "config_json": h.config_json,
+                "priority": h.priority,
+                "enabled": bool(h.enabled),
+            }
+            for h in hooks
+        ],
+    }
+
+
+@router.post("/import", response_model=schemas.AgentDefinitionResponse)
+async def import_agent_pack(
+    pack: dict,
+    current_user: models.User = Depends(require_organization),
+    db: AsyncSession = Depends(get_db),
+):
+    agent_data = pack.get("agent")
+    if not isinstance(agent_data, dict) or not str(agent_data.get("name") or "").strip():
+        raise HTTPException(status_code=400, detail="Invalid mnemos-pack.json: missing agent.name.")
+
+    new_agent = models.AgentDefinition(
+        org_id=current_user.org_id,
+        name=str(agent_data["name"]).strip(),
+        purpose=str(agent_data.get("purpose") or "Imported agent").strip(),
+        system_prompt=str(agent_data.get("system_prompt") or "You are a helpful assistant.").strip(),
+        provider=str(agent_data.get("provider") or "embedroute").lower().strip(),
+        model_name=str(agent_data.get("model_name") or "Qwen2.5-0.5B-Instruct").strip(),
+        base_url=agent_data.get("base_url"),
+        graph_json=agent_data.get("graph_json"),
+        harness_config_json=str(agent_data.get("harness_config_json") or "{}"),
+    )
+    db.add(new_agent)
+    await db.flush()
+
+    created_tool_ids: list[UUID] = []
+    for t in pack.get("tools") or []:
+        if not isinstance(t, dict) or not t.get("name") or not t.get("python_code"):
+            continue
+        db_tool = models.CustomTool(
+            org_id=current_user.org_id,
+            name=str(t["name"]).strip(),
+            description=str(t.get("description") or "Imported tool").strip(),
+            python_code=str(t["python_code"]),
+            runtime=str(t.get("runtime") or "cpu_sandbox"),
+            risk_tier="unknown",
+            sandbox_status="pending",
+            requires_approval=bool(t.get("requires_approval", True)),
+        )
+        db.add(db_tool)
+        await db.flush()
+        created_tool_ids.append(db_tool.id)
+
+    created_mcp_ids: list[UUID] = []
+    for m in pack.get("mcp_servers") or []:
+        if not isinstance(m, dict) or not m.get("name") or not m.get("endpoint_url"):
+            continue
+        existing_srv = (
+            await db.execute(
+                select(models.McpServer).where(
+                    models.McpServer.org_id == current_user.org_id,
+                    models.McpServer.endpoint_url == str(m["endpoint_url"]).strip(),
+                )
+            )
+        ).scalars().first()
+        if existing_srv:
+            created_mcp_ids.append(existing_srv.id)
+        else:
+            db_srv = models.McpServer(
+                org_id=current_user.org_id,
+                name=str(m["name"]).strip(),
+                transport=str(m.get("transport") or "http"),
+                endpoint_url=str(m["endpoint_url"]).strip(),
+                status="pending",
+                requires_approval=bool(m.get("requires_approval", True)),
+            )
+            db.add(db_srv)
+            await db.flush()
+            created_mcp_ids.append(db_srv.id)
+
+    if created_tool_ids:
+        await sync_agent_tool_bindings(db, new_agent.id, current_user.org_id, created_tool_ids)
+    if created_mcp_ids:
+        await sync_agent_mcp_bindings(db, new_agent.id, current_user.org_id, created_mcp_ids)
+
+    existing_skill_names = {
+        r[0] for r in (
+            await db.execute(
+                select(models.AgentSkill.name).where(models.AgentSkill.org_id == current_user.org_id)
+            )
+        ).all()
+    }
+    for s in pack.get("skills") or []:
+        if isinstance(s, dict) and s.get("name") and s.get("instructions_md"):
+            sname = str(s["name"]).strip()
+            if sname not in existing_skill_names:
+                db.add(
+                    models.AgentSkill(
+                        org_id=current_user.org_id,
+                        name=sname,
+                        description=str(s.get("description") or ""),
+                        trigger_keywords=str(s.get("trigger_keywords") or ""),
+                        instructions_md=str(s["instructions_md"]),
+                        enabled=bool(s.get("enabled", True)),
+                    )
+                )
+                existing_skill_names.add(sname)
+
+    existing_hook_names = {
+        r[0] for r in (
+            await db.execute(
+                select(models.AgentHook.name).where(models.AgentHook.org_id == current_user.org_id)
+            )
+        ).all()
+    }
+    for h in pack.get("hooks") or []:
+        if isinstance(h, dict) and h.get("name"):
+            hname = str(h["name"]).strip()
+            if hname not in existing_hook_names:
+                db.add(
+                    models.AgentHook(
+                        org_id=current_user.org_id,
+                        name=hname,
+                        event=str(h.get("event") or "before_model"),
+                        hook_type=str(h.get("hook_type") or "redact_pii"),
+                        config_json=str(h.get("config_json") or "{}"),
+                        priority=int(h.get("priority") or 100),
+                        enabled=bool(h.get("enabled", True)),
+                    )
+                )
+                existing_hook_names.add(hname)
+
+    await db.commit()
+    await db.refresh(new_agent)
+    return _agent_to_response(new_agent, created_tool_ids, created_mcp_ids)
+
+
 @router.websocket("/ws/{task_id}")
 async def websocket_endpoint(
     websocket: WebSocket,
@@ -235,7 +485,7 @@ async def websocket_endpoint(
                 await websocket.send_text(data)
 
                 payload = json.loads(data)
-                if payload.get("status") in {"completed", "failed"}:
+                if payload.get("status") in {"completed", "failed", "cancelled"}:
                     break
 
     except WebSocketDisconnect:

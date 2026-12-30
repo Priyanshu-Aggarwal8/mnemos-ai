@@ -289,3 +289,19 @@ class RunSpan(Base):
     span_hash = Column(String, nullable=False)
     started_at = Column(DateTime(timezone=True), server_default=func.now())
     finished_at = Column(DateTime(timezone=True), nullable=True)
+
+
+class AgentTrigger(Base):
+    __tablename__ = "agent_triggers"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    org_id = Column(UUID(as_uuid=True), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)
+    agent_id = Column(UUID(as_uuid=True), ForeignKey("agent_definitions.id", ondelete="CASCADE"), nullable=False)
+    name = Column(String, nullable=False)
+    trigger_type = Column(String, nullable=False, default="webhook")  # webhook | cron
+    cron_expr = Column(String, nullable=True)
+    secret_hmac = Column(String, nullable=False)
+    default_prompt = Column(Text, nullable=False, default="Run scheduled agent check.")
+    enabled = Column(Boolean, nullable=False, default=True)
+    last_run_at = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())

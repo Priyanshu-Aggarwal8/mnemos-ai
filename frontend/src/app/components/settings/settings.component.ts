@@ -49,6 +49,14 @@ export class SettingsComponent implements OnInit, OnDestroy {
   providers: any[] = [];
   loadingRuntime = false;
 
+  // Quantized Ollama pull & EmbedRoute hot-load
+  ollamaPullModelName = 'qwen2.5:1.5b';
+  isPullingOllama = false;
+  localEmbedRouteModels: any[] = [];
+  selectedEmbedRouteModel = '';
+  embedRoutePrecision = 'q4_k';
+  isLoadingModel = false;
+
   themeMode: ThemeMode = 'dark';
 
   private orgIdSub: Subscription | null = null;
@@ -195,6 +203,43 @@ export class SettingsComponent implements OnInit, OnDestroy {
         this.embedrouteStatus = null;
         this.ollamaStatus = null;
         this.providers = [];
+      }
+    });
+    this.api.getEmbedRouteLocalModels().subscribe({
+      next: (res) => (this.localEmbedRouteModels = res?.models || []),
+      error: () => (this.localEmbedRouteModels = [])
+    });
+  }
+
+  pullOllama(): void {
+    const model = this.ollamaPullModelName.trim();
+    if (!model || this.isPullingOllama) return;
+    this.isPullingOllama = true;
+    this.api.pullOllamaModel(model).subscribe({
+      next: () => {
+        this.isPullingOllama = false;
+        this.toast.push(`Pulled ${model} into Ollama`, 'success');
+        this.refreshRuntimes();
+      },
+      error: (err) => {
+        this.isPullingOllama = false;
+        this.toast.push(err.error?.detail || 'Ollama pull failed', 'error');
+      }
+    });
+  }
+
+  loadLocalModel(): void {
+    if (!this.selectedEmbedRouteModel || this.isLoadingModel) return;
+    this.isLoadingModel = true;
+    this.api.loadEmbedRouteModel(this.selectedEmbedRouteModel, this.embedRoutePrecision).subscribe({
+      next: (res) => {
+        this.isLoadingModel = false;
+        this.toast.push(`Loaded ${res.model_id} (${res.weight_file})`, 'success');
+        this.refreshRuntimes();
+      },
+      error: (err) => {
+        this.isLoadingModel = false;
+        this.toast.push(err.error?.detail || 'EmbedRoute model load failed', 'error');
       }
     });
   }

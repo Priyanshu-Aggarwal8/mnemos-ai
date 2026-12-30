@@ -21,6 +21,7 @@ from harness import (
     HookContext,
     LoopGuard,
     LoopGuardTripped,
+    compile_graph_json,
     format_skills_block,
     match_skills,
     run_hook_pipeline,
@@ -106,8 +107,9 @@ def _requires_approval_flag(value: object) -> bool:
     return str(value or "").lower() in {"true", "1", "yes"}
 
 
-def _load_harness_state(org_id: str, agent_id: str | None) -> tuple[dict, list[dict], list[dict]]:
+def _load_harness_state(org_id: str, agent_id: str | None) -> tuple[dict, str | None, list[dict], list[dict]]:
     harness_cfg: dict = {}
+    graph_json: str | None = None
     skills: list[dict] = []
     hooks: list[dict] = []
     try:
@@ -115,12 +117,15 @@ def _load_harness_state(org_id: str, agent_id: str | None) -> tuple[dict, list[d
             with conn.cursor() as cur:
                 if agent_id:
                     cur.execute(
-                        "SELECT harness_config_json FROM agent_definitions WHERE id = %s AND org_id = %s",
+                        "SELECT harness_config_json, graph_json FROM agent_definitions WHERE id = %s AND org_id = %s",
                         (agent_id, org_id),
                     )
                     row = cur.fetchone()
-                    if row and row[0]:
-                        harness_cfg = json.loads(row[0]) if isinstance(row[0], str) else row[0]
+                    if row:
+                        if row[0]:
+                            harness_cfg = json.loads(row[0]) if isinstance(row[0], str) else row[0]
+                        if row[1]:
+                            graph_json = row[1] if isinstance(row[1], str) else json.dumps(row[1])
 
                 cur.execute(
                     "SELECT name, description, trigger_keywords, instructions_md, enabled "
@@ -156,7 +161,7 @@ def _load_harness_state(org_id: str, agent_id: str | None) -> tuple[dict, list[d
                 ]
     except Exception as exc:
         logger.warning("Harness state load skipped: %s", exc)
-    return harness_cfg, skills, hooks
+    return harness_cfg, graph_json, skills, hooks
 
 
 def _persist_run_and_messages(
@@ -257,17 +262,49 @@ def run_agent_workflow(
 
     recorder = AuditChainRecorder(run_id=run_id, org_id=org_id, emit_fn=_emit_span)
     system_prompt, model_name, agent_purpose, provider, base_url = _load_agent_config(org_id, agent_id)
-    harness_cfg, org_skills, org_hooks = _load_harness_state(org_id, agent_id)
+    harness_cfg, graph_json, org_skills, org_hooks = _load_harness_state(org_id, agent_id)
+    graph_plan = compile_graph_json(graph_json)
 
+    def _emit_node(kind: str, node_status: str) -> None:
+        for nid in graph_plan.node_ids_for_kind(kind):
+            redis_client.publish(
+                channel_name,
+                json.dumps(
+                    {
+                        "status": "processing",
+                        "step": "node",
+                        "node_id": nid,
+                        "node_status": node_status,
+                    }
+                ),
+            )
+
+    def _is_cancelled() -> bool:
+        try:
+            return bool(redis_client.exists(f"cancel_{task_id}"))
+        except Exception:
+            return False
+
+    loop_overrides = graph_plan.loop_overrides or {}
     loop_guard = LoopGuard(
-        loop_mode=str(harness_cfg.get("loop_mode") or "react"),
-        max_iterations=int(harness_cfg.get("max_iterations") or 8),
-        max_tool_calls=int(harness_cfg.get("max_tool_calls") or 12),
-        max_wall_time_s=float(harness_cfg.get("max_wall_time_s") or 90.0),
-        doom_loop_threshold=int(harness_cfg.get("doom_loop_threshold") or 2),
+        loop_mode=str(loop_overrides.get("loop_mode") or harness_cfg.get("loop_mode") or "react"),
+        max_iterations=int(loop_overrides.get("max_iterations") or harness_cfg.get("max_iterations") or 8),
+        max_tool_calls=int(loop_overrides.get("max_tool_calls") or harness_cfg.get("max_tool_calls") or 12),
+        max_wall_time_s=float(loop_overrides.get("max_wall_time_s") or harness_cfg.get("max_wall_time_s") or 90.0),
+        doom_loop_threshold=int(loop_overrides.get("doom_loop_threshold") or harness_cfg.get("doom_loop_threshold") or 2),
+        cancel_check=_is_cancelled,
     )
 
+    if graph_plan.node_map:
+        recorder.record(
+            span_type="graph_plan",
+            name="compile_visual_graph",
+            input_data={"nodes": len(graph_plan.node_map)},
+            output_data=graph_plan.summary(),
+        )
+
     # Hook: before_agent
+    _emit_node("hook", "active")
     pre_ctx = run_hook_pipeline(HookContext(event="before_agent", text=prompt), org_hooks)
     recorder.record(
         span_type="hook",
@@ -276,6 +313,7 @@ def run_agent_workflow(
         input_data={"prompt_len": len(prompt)},
         output_data={"modifications": pre_ctx.modifications, "blocked": pre_ctx.blocked},
     )
+    _emit_node("hook", "error" if pre_ctx.blocked else "done")
     if pre_ctx.blocked:
         msg = pre_ctx.block_reason or "Request blocked by before_agent hook."
         _persist_run_and_messages(
@@ -327,12 +365,20 @@ def run_agent_workflow(
     if skills_block:
         full_system = f"{full_system}\n\n{skills_block}"
 
+    def _emit_token(delta: str) -> None:
+        if delta:
+            redis_client.publish(
+                channel_name,
+                json.dumps({"status": "token", "delta": delta}),
+            )
+
     llm = build_chat_model(
         provider=provider,
         model_name=model_name,
         api_key=api_key,
         base_url=base_url,
         temperature=0,
+        token_callback=_emit_token,
     )
 
     @tool
@@ -428,7 +474,7 @@ def run_agent_workflow(
         ]
         return "\n\n---\n\n".join(formatted_chunks)
 
-    tools = [search_company_documents]
+    tools = [search_company_documents] if graph_plan.use_rag else []
 
     with psycopg.connect(sync_db_url) as conn:
         with conn.cursor() as cur:
@@ -661,6 +707,7 @@ def run_agent_workflow(
                 for node_name, node_data in event.items():
                     step_start = time.perf_counter()
                     if node_name == "agent":
+                        _emit_node("llm", "active")
                         msg = "Agent is reasoning..."
                         if "messages" in node_data and len(node_data["messages"]) > 0:
                             last_m = node_data["messages"][-1]
@@ -683,7 +730,10 @@ def run_agent_workflow(
                                 output_data={"chars": len(final_message), "tool_calls": len(tcalls)},
                                 latency_ms=(time.perf_counter() - step_start) * 1000,
                             )
+                        _emit_node("llm", "done")
                     elif node_name == "tools":
+                        _emit_node("tool", "active")
+                        _emit_node("mcp", "active")
                         msg = "Agent is executing an approved tool..."
                         recorder.record(
                             span_type="tool_call",
@@ -692,6 +742,8 @@ def run_agent_workflow(
                             output_data={"tool_calls_total": loop_guard.tool_calls},
                             latency_ms=(time.perf_counter() - step_start) * 1000,
                         )
+                        _emit_node("tool", "done")
+                        _emit_node("mcp", "done")
                     else:
                         msg = f"Agent is at step: {node_name}"
 
@@ -700,13 +752,14 @@ def run_agent_workflow(
                         json.dumps({"status": "processing", "step": node_name, "message": msg}),
                     )
     except LoopGuardTripped as exc:
-        run_status = "halted"
+        run_status = "cancelled" if exc.code == "cancelled" else "halted"
         run_error = exc.reason
-        final_message = f"{final_message}\n\n[Harness halted: {exc.reason}]".strip()
+        label = "Cancelled" if exc.code == "cancelled" else "Harness halted"
+        final_message = f"{final_message}\n\n[{label}: {exc.reason}]".strip()
         recorder.record(
             span_type="loop_decision",
             name=exc.code,
-            status="halted",
+            status=run_status,
             input_data=loop_guard.snapshot(),
             output_data={"reason": exc.reason},
         )
@@ -751,11 +804,12 @@ def run_agent_workflow(
             spans=[s.to_dict() for s in recorder.spans],
         )
 
+    final_event_status = "cancelled" if run_status == "cancelled" else "completed"
     redis_client.publish(
         channel_name,
         json.dumps(
             {
-                "status": "completed",
+                "status": final_event_status,
                 "result": final_message,
                 "run_id": run_id,
                 "root_hash": recorder.root_hash,

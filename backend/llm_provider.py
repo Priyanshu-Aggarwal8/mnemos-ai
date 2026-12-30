@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import json
 import uuid
-from typing import Any, Literal, Sequence
+from typing import Any, Callable, Literal, Sequence
 
 import httpx
 from langchain_core.callbacks import CallbackManagerForLLMRun
@@ -174,6 +174,7 @@ class OpenAICompatibleChatModel(BaseChatModel):
     temperature: float = Field(default=0.0)
     timeout_seconds: float = Field(default=60.0)
     bound_tools: list[dict[str, Any]] = Field(default_factory=list)
+    token_callback: Callable[[str], None] | None = Field(default=None, exclude=True)
 
     @property
     def _llm_type(self) -> str:
@@ -191,6 +192,17 @@ class OpenAICompatibleChatModel(BaseChatModel):
         if tool_choice:
             return cloned.bind(tool_choice=tool_choice, **kwargs)
         return cloned
+
+    def _raise_for_backend_error(self, status_code: int, raw_text: str, url: str) -> None:
+        detail = ""
+        try:
+            body = json.loads(raw_text)
+            detail = str(body.get("error") or body.get("detail") or body)
+        except Exception:
+            detail = raw_text.strip()[:400]
+        raise RuntimeError(
+            f"LLM backend {self.model_name} ({url}) returned HTTP {status_code}: {detail}"
+        )
 
     def _generate(
         self,
@@ -216,25 +228,77 @@ class OpenAICompatibleChatModel(BaseChatModel):
                 payload["tool_choice"] = kwargs["tool_choice"]
 
         url = f"{self.base_url.rstrip('/')}/chat/completions"
-        with httpx.Client(timeout=self.timeout_seconds) as client:
-            resp = client.post(url, json=payload, headers=headers)
-            if resp.status_code >= 400:
-                detail = ""
-                try:
-                    body = resp.json()
-                    detail = str(body.get("error") or body.get("detail") or body)
-                except Exception:
-                    detail = resp.text.strip()[:400]
-                raise RuntimeError(
-                    f"LLM backend {self.model_name} ({url}) returned HTTP {resp.status_code}: {detail}"
-                )
-            data = resp.json()
+
+        if self.token_callback and not self.bound_tools:
+            stream_payload = dict(payload, stream=True)
+            with httpx.Client(timeout=self.timeout_seconds) as client:
+                with client.stream("POST", url, json=stream_payload, headers=headers) as resp:
+                    if resp.status_code >= 400:
+                        raw = resp.read().decode("utf-8", errors="replace")
+                        self._raise_for_backend_error(resp.status_code, raw, url)
+                    ctype = (resp.headers.get("content-type") or "").lower()
+                    if "text/event-stream" in ctype:
+                        chunks: list[str] = []
+                        tool_delta_map: dict[int, dict[str, Any]] = {}
+                        for line in resp.iter_lines():
+                            if not line:
+                                continue
+                            if not line.startswith("data:"):
+                                continue
+                            raw_data = line[5:].strip()
+                            if raw_data == "[DONE]":
+                                break
+                            try:
+                                evt = json.loads(raw_data)
+                            except json.JSONDecodeError:
+                                continue
+                            choices = evt.get("choices") or []
+                            if not choices:
+                                continue
+                            delta = choices[0].get("delta") or {}
+                            text = delta.get("content") or ""
+                            if text:
+                                chunks.append(text)
+                                try:
+                                    self.token_callback(text)
+                                except Exception:
+                                    pass
+                            for tc in delta.get("tool_calls") or []:
+                                idx = int(tc.get("index", 0))
+                                slot = tool_delta_map.setdefault(
+                                    idx,
+                                    {"id": tc.get("id") or f"call_{uuid.uuid4().hex[:8]}", "function": {"name": "", "arguments": ""}},
+                                )
+                                fn = tc.get("function") or {}
+                                if fn.get("name"):
+                                    slot["function"]["name"] += str(fn["name"])
+                                if fn.get("arguments"):
+                                    slot["function"]["arguments"] += str(fn["arguments"])
+                        ai_message = AIMessage(
+                            content="".join(chunks),
+                            tool_calls=_parse_tool_calls(list(tool_delta_map.values())) if tool_delta_map else [],
+                        )
+                        return ChatResult(generations=[ChatGeneration(message=ai_message)])
+
+                    # Backend returned non-SSE JSON despite stream=True
+                    data = json.loads(resp.read().decode("utf-8", errors="replace"))
+        else:
+            with httpx.Client(timeout=self.timeout_seconds) as client:
+                resp = client.post(url, json=payload, headers=headers)
+                if resp.status_code >= 400:
+                    self._raise_for_backend_error(resp.status_code, resp.text, url)
+                data = resp.json()
 
         choices = data.get("choices") or []
         if not choices:
             raise ValueError(f"Empty choices returned by {url}")
         msg_obj = choices[0].get("message") or {}
         content = msg_obj.get("content") or ""
+        if content and self.token_callback:
+            try:
+                self.token_callback(content)
+            except Exception:
+                pass
         tool_calls = _parse_tool_calls(msg_obj.get("tool_calls"))
         ai_message = AIMessage(content=content, tool_calls=tool_calls)
         return ChatResult(generations=[ChatGeneration(message=ai_message)])
@@ -247,6 +311,7 @@ def build_chat_model(
     api_key: str | None = None,
     base_url: str | None = None,
     temperature: float = 0.0,
+    token_callback: Callable[[str], None] | None = None,
 ) -> BaseChatModel:
     norm = (provider or DEFAULT_PROVIDER).lower().strip()
     if norm not in SUPPORTED_PROVIDERS:
@@ -270,4 +335,5 @@ def build_chat_model(
         api_key=resolved_key,
         temperature=temperature,
         timeout_seconds=settings.llm_timeout_seconds,
+        token_callback=token_callback,
     )

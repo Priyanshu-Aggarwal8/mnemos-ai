@@ -4,7 +4,7 @@ from __future__ import annotations
 import hashlib
 import json
 import time
-from typing import Any
+from typing import Any, Callable
 
 
 class LoopGuardTripped(RuntimeError):
@@ -15,7 +15,7 @@ class LoopGuardTripped(RuntimeError):
 
 
 class LoopGuard:
-    """Bounds agent reasoning cycles, tool calls, wall time, and repeated failing calls."""
+    """Bounds agent reasoning cycles, tool calls, wall time, cancellation, and repeated failing calls."""
 
     def __init__(
         self,
@@ -25,19 +25,26 @@ class LoopGuard:
         max_tool_calls: int = 12,
         max_wall_time_s: float = 90.0,
         doom_loop_threshold: int = 2,
+        cancel_check: Callable[[], bool] | None = None,
     ) -> None:
         self.loop_mode = loop_mode if loop_mode in ("react", "plan_execute", "reflect") else "react"
         self.max_iterations = max(1, int(max_iterations))
         self.max_tool_calls = max(0, int(max_tool_calls))
         self.max_wall_time_s = max(5.0, float(max_wall_time_s))
         self.doom_loop_threshold = max(2, int(doom_loop_threshold))
+        self.cancel_check = cancel_check
         self.started_at = time.monotonic()
         self.iterations = 0
         self.tool_calls = 0
         self._last_sig: str | None = None
         self._repeat_count = 0
 
+    def check_cancelled(self) -> None:
+        if self.cancel_check and self.cancel_check():
+            raise LoopGuardTripped("Run cancelled by user.", code="cancelled")
+
     def check_step(self) -> None:
+        self.check_cancelled()
         self.iterations += 1
         elapsed = time.monotonic() - self.started_at
         if elapsed > self.max_wall_time_s:
@@ -52,6 +59,7 @@ class LoopGuard:
             )
 
     def check_tool_call(self, tool_name: str, args: Any) -> None:
+        self.check_cancelled()
         self.tool_calls += 1
         if self.tool_calls > self.max_tool_calls:
             raise LoopGuardTripped(

@@ -6,31 +6,85 @@ from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
+from config import settings
 from database import get_db
 import models
 
-if not firebase_admin._apps:
+LOCAL_DEV_UID = "local-dev-owner"
+
+_firebase_ready = False
+if not settings.local_dev_auth and not firebase_admin._apps:
     cred_path = os.getenv("GOOGLE_APPLICATION_CREDENTIALS") or str(
         Path(__file__).resolve().parent / "firebase-adminsdk.json"
     )
-    cred = credentials.Certificate(cred_path)
-    firebase_admin.initialize_app(cred)
+    if Path(cred_path).is_file():
+        cred = credentials.Certificate(cred_path)
+        firebase_admin.initialize_app(cred)
+        _firebase_ready = True
+elif firebase_admin._apps:
+    _firebase_ready = True
 
-security = HTTPBearer()
+security = HTTPBearer(auto_error=False)
+
+
+async def _get_or_create_local_dev_user(db: AsyncSession) -> models.User:
+    stmt = select(models.User).where(models.User.uid == LOCAL_DEV_UID)
+    user = (await db.execute(stmt)).scalars().first()
+    if user and user.org_id:
+        return user
+
+    org_stmt = select(models.Organization).where(
+        models.Organization.name == settings.local_dev_org_name
+    )
+    org = (await db.execute(org_stmt)).scalars().first()
+    if not org:
+        org = models.Organization(name=settings.local_dev_org_name)
+        db.add(org)
+        await db.flush()
+
+    if not user:
+        user = models.User(
+            uid=LOCAL_DEV_UID,
+            email=settings.local_dev_email,
+            org_id=org.id,
+            role="owner",
+        )
+        db.add(user)
+    else:
+        user.org_id = org.id
+        user.role = "owner"
+
+    await db.commit()
+    await db.refresh(user)
+    return user
+
 
 async def get_current_user(
-    token: HTTPAuthorizationCredentials = Depends(security),
+    token: HTTPAuthorizationCredentials | None = Depends(security),
     db: AsyncSession = Depends(get_db)
 ):
     """Gatekeeper 1: Verifies Identity (Who are you?)"""
+    if settings.local_dev_auth and (not token or token.credentials in ("", "local-dev")):
+        return await _get_or_create_local_dev_user(db)
+
+    if not token or not token.credentials:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Missing authentication token",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    if settings.local_dev_auth and not _firebase_ready:
+        return await _get_or_create_local_dev_user(db)
+
     try:
         decoded_token = auth.verify_id_token(token.credentials)
         uid = decoded_token.get("uid")
-        
+
         if not uid:
             raise ValueError("Invalid token payload")
-            
-    except Exception as e:
+
+    except Exception:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid or expired authentication token",
@@ -46,7 +100,7 @@ async def get_current_user(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="User not registered in Mnemos"
         )
-    
+
     return user
 
 

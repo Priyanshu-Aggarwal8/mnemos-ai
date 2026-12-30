@@ -179,5 +179,6 @@ async def health_check():
         "database": db_status,
         "redis": redis_status,
         "embedroute": embedroute_status,
+        "local_dev_auth": bool(settings.local_dev_auth),
         "message": "API Gateway health check complete.",
     }

@@ -29,6 +29,14 @@ export class McpHubComponent implements OnInit {
   mcpServers: McpServer[] = [];
   discoveringMcpId: string | null = null;
 
+  // Interactive MCP Tool Tester
+  testingServerId: string | null = null;
+  testingToolName = '';
+  testingArgsJson = '{}';
+  testingRunning = false;
+  testingOutput: string | null = null;
+  testingError = '';
+
   // Manual Registration
   mcpName = '';
   mcpEndpointUrl = '';
@@ -171,6 +179,57 @@ export class McpHubComponent implements OnInit {
       },
       error: (err) => {
         this.toast.push(err.error?.detail || 'Could not delete MCP server', 'error');
+      }
+    });
+  }
+
+  openToolTester(server: McpServer, tool: string | { name?: string }): void {
+    const toolName = typeof tool === 'string' ? tool : (tool?.name || '');
+    this.testingServerId = server.id;
+    this.testingToolName = toolName;
+    this.testingOutput = null;
+    this.testingError = '';
+    const spec = server.discovered_tools?.find((t) => (typeof t === 'string' ? t : t.name) === toolName);
+    const props = spec?.inputSchema?.['properties'];
+    if (props && typeof props === 'object' && Object.keys(props).length > 0) {
+      const sample: Record<string, any> = {};
+      for (const k of Object.keys(props)) sample[k] = '';
+      this.testingArgsJson = JSON.stringify(sample, null, 2);
+    } else {
+      this.testingArgsJson = '{}';
+    }
+  }
+
+  closeToolTester(): void {
+    this.testingServerId = null;
+    this.testingToolName = '';
+    this.testingOutput = null;
+    this.testingError = '';
+  }
+
+  runToolTest(server: McpServer): void {
+    let parsed: Record<string, any> = {};
+    try {
+      parsed = JSON.parse(this.testingArgsJson || '{}');
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        this.testingError = 'Arguments must be a JSON object.';
+        return;
+      }
+    } catch {
+      this.testingError = 'Invalid JSON arguments.';
+      return;
+    }
+    this.testingError = '';
+    this.testingOutput = null;
+    this.testingRunning = true;
+    this.api.callMcpTool(server.id, this.testingToolName, parsed).subscribe({
+      next: (res) => {
+        this.testingRunning = false;
+        this.testingOutput = typeof res.output === 'string' ? res.output : JSON.stringify(res.output, null, 2);
+      },
+      error: (err) => {
+        this.testingRunning = false;
+        this.testingError = err.error?.detail || 'Tool call failed.';
       }
     });
   }

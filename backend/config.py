@@ -20,6 +20,10 @@ class Settings(BaseSettings):
     embedroute_rerank_top_n: int = 3
     embedroute_routing_enabled: bool = False
     embedroute_gateway_enabled: bool = False
+    embedroute_models_dir: str = r"D:\EmbedRoute\models"
+    local_dev_auth: bool = False
+    local_dev_email: str = "dev@mnemos.local"
+    local_dev_org_name: str = "Local Dev Workspace"
     nvidia_nim_base_url: str = "https://integrate.api.nvidia.com/v1"
     ollama_base_url: str = "http://127.0.0.1:11434/v1"
     llm_timeout_seconds: float = 60.0

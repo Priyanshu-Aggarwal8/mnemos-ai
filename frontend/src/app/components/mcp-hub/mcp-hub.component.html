@@ -168,7 +168,28 @@
             <div class="font-mono text-xs muted truncate">{{ server.endpoint_url || server.transport }}</div>
             <div *ngIf="server.last_error" class="text-xs text-danger font-mono">{{ server.last_error }}</div>
             <div class="flex flex-wrap gap-1.5 pt-0.5" *ngIf="server.discovered_tools.length > 0">
-              <span *ngFor="let t of server.discovered_tools" class="mcp-pill mcp-pill--muted">{{ t.name || t }}</span>
+              <button *ngFor="let t of server.discovered_tools"
+                      type="button"
+                      (click)="openToolTester(server, t.name || t)"
+                      class="mcp-pill mcp-pill--muted cursor-pointer hover:opacity-80"
+                      title="Click to test this tool with JSON arguments">
+                {{ t.name || t }} ▸
+              </button>
+            </div>
+            <!-- Interactive MCP Tool Tester ("Try Tool") -->
+            <div *ngIf="testingServerId === server.id" class="mt-3 p-3 rounded-md border border-theme space-y-2.5" style="background: var(--ground-deep);">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-mono text-xs font-semibold">Try Tool · {{ testingToolName }}</span>
+                <button type="button" (click)="closeToolTester()" class="btn-ghost py-0.5 px-2 text-xs">Close</button>
+              </div>
+              <textarea [(ngModel)]="testingArgsJson" rows="3" class="textarea-field font-mono text-xs" placeholder='{"query": "hello"}'></textarea>
+              <div class="flex items-center gap-2">
+                <button type="button" (click)="runToolTest(server)" [disabled]="testingRunning" class="btn-accent py-1.5 px-3 text-xs">
+                  {{ testingRunning ? 'Running…' : 'Run Tool' }}
+                </button>
+                <span *ngIf="testingError" class="text-xs text-danger font-mono">{{ testingError }}</span>
+              </div>
+              <pre *ngIf="testingOutput !== null" class="p-2.5 rounded border border-theme font-mono text-xs overflow-x-auto max-h-48" style="background: var(--bg-panel);"><code>{{ testingOutput }}</code></pre>
             </div>
           </div>
           <div class="flex items-center gap-2 flex-shrink-0">
@@ -178,6 +199,13 @@
               [disabled]="discoveringMcpId === server.id"
               class="btn-secondary py-1.5 px-3 text-xs">
               {{ discoveringMcpId === server.id ? 'Scanning…' : 'Discover Tools' }}
+            </button>
+            <button
+              *ngIf="server.discovered_tools.length > 0"
+              type="button"
+              (click)="openToolTester(server, server.discovered_tools[0].name || server.discovered_tools[0])"
+              class="btn-accent py-1.5 px-3 text-xs">
+              Try Tool
             </button>
             <button type="button" (click)="deleteMcp(server)" class="btn-danger py-1.5 px-3 text-xs">Delete</button>
           </div>
