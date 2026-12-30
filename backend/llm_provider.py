@@ -8,6 +8,7 @@ Supports open-source OpenAI-compatible inference servers only:
 from __future__ import annotations
 
 import json
+import re
 import uuid
 from typing import Any, Callable, Literal, Sequence
 
@@ -323,6 +324,9 @@ class OpenAICompatibleChatModel(BaseChatModel):
             retry_payload.pop("stop", None)
             content, tool_calls = _invoke_once(retry_payload)
             content = content.replace("<|endoftext|>", "").replace("<|im_end|>", "").strip()
+
+        if is_embedroute_local and content:
+            content = re.sub(r"^[\ufe0f\s]*(?:user|assistant)\s*:\s*", "", content, flags=re.IGNORECASE).strip()
 
         ai_message = AIMessage(content=content, tool_calls=tool_calls)
         return ChatResult(generations=[ChatGeneration(message=ai_message)])

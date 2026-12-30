@@ -207,6 +207,10 @@ export class AgentWorkspaceComponent implements OnInit, OnDestroy {
     this.sessionId = uuidv4();
     if (this.orgId && this.selectedAgentId) {
       localStorage.setItem(`session_${this.orgId}_${this.selectedAgentId}`, this.sessionId);
+      this.api.createSession(this.sessionId, this.selectedAgentId, 'New Session').subscribe({
+        next: () => this.loadSavedChats(),
+        error: () => {}
+      });
     }
     this.chatHistory = [
       {
@@ -600,6 +604,7 @@ export class AgentWorkspaceComponent implements OnInit, OnDestroy {
       this.api.runAgent(this.orgId || undefined, this.selectedAgentId, this.sessionId, userText).subscribe({
         next: (res) => {
           this.activeTaskId = res.task_id;
+          this.loadSavedChats();
           this.stream.connect(res.task_id, res.ws_ticket);
         },
         error: (err) => {
@@ -851,6 +856,7 @@ export class AgentWorkspaceComponent implements OnInit, OnDestroy {
       this.activeTaskId = null;
       this.hasStreamedToken = false;
       this.stream.disconnect();
+      this.loadSavedChats();
     } else if (data.status === 'failed' || data.status === 'error') {
       this.pendingApproval = null;
       this.lastExecutionStatus = 'error';
@@ -863,6 +869,7 @@ export class AgentWorkspaceComponent implements OnInit, OnDestroy {
       this.activeTaskId = null;
       this.hasStreamedToken = false;
       this.stream.disconnect();
+      this.loadSavedChats();
     } else if (data.status === 'closed' && this.isExecuting) {
       this.pendingApproval = null;
       this.lastExecutionStatus = 'error';

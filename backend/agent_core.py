@@ -225,15 +225,15 @@ def _persist_run_and_messages(
                     )
                 cur.execute(
                     """
-                    INSERT INTO chat_messages (id, session_id, org_id, role, content, citations_json, run_id)
-                    VALUES (%s, %s, %s, 'user', %s, '[]', %s)
+                    INSERT INTO chat_messages (id, session_id, org_id, role, content, citations_json, run_id, created_at)
+                    VALUES (%s, %s, %s, 'user', %s, '[]', %s, NOW())
                     """,
                     (str(uuid.uuid4()), session_id, org_id, user_prompt, run_id),
                 )
                 cur.execute(
                     """
-                    INSERT INTO chat_messages (id, session_id, org_id, role, content, citations_json, run_id)
-                    VALUES (%s, %s, %s, 'agent', %s, %s, %s)
+                    INSERT INTO chat_messages (id, session_id, org_id, role, content, citations_json, run_id, created_at)
+                    VALUES (%s, %s, %s, 'agent', %s, %s, %s, NOW() + interval '1 millisecond')
                     """,
                     (str(uuid.uuid4()), session_id, org_id, assistant_reply, json.dumps(citations), run_id),
                 )

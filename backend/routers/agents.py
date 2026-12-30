@@ -142,6 +142,24 @@ async def run_agent(
     if not result.scalars().first():
         raise HTTPException(status_code=404, detail="Agent not found for this organization.")
 
+    # Ensure persistent chat_sessions row exists immediately so History sidebar shows it even mid-run
+    existing_session = await db.get(models.ChatSession, request.session_id)
+    if not existing_session:
+        title = (request.prompt or "New Session").strip().replace("\n", " ")[:48] or "New Session"
+        db.add(
+            models.ChatSession(
+                id=request.session_id,
+                org_id=current_user.org_id,
+                agent_id=request.agent_id,
+                user_uid=current_user.uid,
+                title=title,
+            )
+        )
+        await db.commit()
+    elif existing_session.org_id == current_user.org_id and existing_session.title in ("", "New Session"):
+        existing_session.title = (request.prompt or "New Session").strip().replace("\n", " ")[:48] or "New Session"
+        await db.commit()
+
     task = worker.execute_agent.delay(
         prompt=request.prompt,
         org_id=str(request.org_id),

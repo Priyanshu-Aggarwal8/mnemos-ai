@@ -132,7 +132,7 @@ async def get_session_with_messages(
             models.ChatMessage.session_id == session_id,
             models.ChatMessage.org_id == current_user.org_id,
         )
-        .order_by(models.ChatMessage.created_at)
+        .order_by(models.ChatMessage.created_at, desc(models.ChatMessage.role))
     )
     messages = (await db.execute(msg_stmt)).scalars().all()
     return {

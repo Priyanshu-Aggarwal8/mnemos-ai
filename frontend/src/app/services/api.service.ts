@@ -346,6 +346,14 @@ export class ApiService {
     return this.http.get<ChatSessionSummary[]>(`${this.baseUrl}/sessions`);
   }
 
+  createSession(id: string, agentId?: string, title: string = 'New Session'): Observable<ChatSessionSummary> {
+    return this.http.post<ChatSessionSummary>(`${this.baseUrl}/sessions`, {
+      id,
+      agent_id: agentId || null,
+      title
+    });
+  }
+
   getSession(sessionId: string): Observable<{ id: string; agent_id?: string | null; title: string; messages: any[] }> {
     return this.http.get<{ id: string; agent_id?: string | null; title: string; messages: any[] }>(`${this.baseUrl}/sessions/${sessionId}`);
   }
