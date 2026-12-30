@@ -1,12 +1,13 @@
 import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { RouterLink } from '@angular/router';
 import { ApiService } from '../../services/api.service';
 import { AuthService } from '../../services/auth.service';
 
 @Component({
   selector: 'app-documents',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, RouterLink],
   templateUrl: './documents.component.html',
   styleUrl: './documents.component.scss'
 })
@@ -14,6 +15,10 @@ export class DocumentsComponent implements OnInit {
   documents: any[] = [];
   loading: boolean = false;
   deletingFilename: string | null = null;
+
+  get totalChunks(): number {
+    return this.documents.reduce((acc, d) => acc + Number(d.count ?? d.chunks ?? 0), 0);
+  }
 
   constructor(private api: ApiService, private auth: AuthService) {}
 

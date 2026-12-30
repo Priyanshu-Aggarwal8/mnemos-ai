@@ -1,258 +1,255 @@
-<div class="h-full min-h-screen w-full flex flex-col bg-app">
-  <main class="flex-1 overflow-y-auto page-shell">
-    <div class="page-container max-w-4xl settings-page">
+<div class="page-shell">
+  <div class="page-container settings-page">
 
-      <!-- Onboarding Mode -->
-      <div *ngIf="isOnboarding && !hasOrganization" class="space-y-8">
-        <div class="flex items-center gap-4 mb-12">
-          <div class="settings-step settings-step--active">1</div>
-          <div class="settings-step-line"></div>
-          <div class="settings-step">2</div>
-          <div class="settings-step-line settings-step-line--muted"></div>
-          <div class="settings-step settings-step--muted">3</div>
-        </div>
-
-        <div>
-          <h2 class="text-4xl font-bold text-default mb-2">Welcome to {{ brandName }}</h2>
-          <p class="text-xl muted">Let's set up your organization workspace</p>
-        </div>
-
-        <div class="card p-8 rounded-2xl">
-          <h3 class="text-2xl font-bold text-default mb-2">Step 1: Choose Your Organization</h3>
-          <p class="muted mb-8">Join an existing team or create a new workspace. This decision is permanent.</p>
-
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-6 divide-y md:divide-y-0 md:divide-x divide-theme">
-            <div class="pb-8 md:pb-0 md:pr-8 flex flex-col">
-              <div class="flex items-center gap-3 mb-4">
-                <div class="settings-section__icon">+</div>
-                <h4 class="text-lg font-semibold text-default">Create New</h4>
-              </div>
-              <p class="text-sm muted mb-6">Start a brand new organization. You'll be the owner and can invite team members.</p>
-              <input type="text" [(ngModel)]="newOrgName" placeholder="e.g., Acme Labs" class="input-field" />
-              <button (click)="createOrganization()"
-                      [disabled]="!newOrgName.trim() || isCreatingOrg"
-                      class="w-full py-3 px-4 btn-accent font-semibold rounded-lg disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-lg mt-4">
-                {{ isCreatingOrg ? 'Creating...' : 'Create Organization' }}
-              </button>
-            </div>
-
-            <div class="pt-8 md:pt-0 md:pl-8 flex flex-col">
-              <div class="flex items-center gap-3 mb-4">
-                <div class="settings-section__icon">↗</div>
-                <h4 class="text-lg font-semibold text-default">Join Existing</h4>
-              </div>
-              <p class="text-sm muted mb-6">Join an existing organization using the workspace ID shared by your team administrator.</p>
-              <input type="text" [(ngModel)]="joinOrgId" placeholder="Workspace ID (UUID)" class="input-field font-mono text-sm" />
-              <input type="text" [(ngModel)]="joinInviteCode" placeholder="Invite code" class="input-field font-mono text-sm mt-3" />
-              <div *ngIf="joinErrorMessage" class="alert-danger text-sm mb-3 p-3 rounded-lg mt-3">
-                {{ joinErrorMessage }}
-              </div>
-              <button (click)="joinOrganization()"
-                      [disabled]="!joinOrgId.trim() || !joinInviteCode.trim() || isJoiningOrg"
-                      class="w-full py-3 px-4 btn-accent font-semibold rounded-lg disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-lg mt-4">
-                {{ isJoiningOrg ? 'Joining...' : 'Join Organization' }}
-              </button>
-            </div>
-          </div>
-        </div>
+    <!-- Onboarding Mode -->
+    <div *ngIf="isOnboarding && !hasOrganization" class="max-w-4xl mx-auto space-y-8">
+      <div class="flex items-center gap-4">
+        <div class="settings-step settings-step--active">1</div>
+        <div class="settings-step-line"></div>
+        <div class="settings-step">2</div>
+        <div class="settings-step-line settings-step-line--muted"></div>
+        <div class="settings-step settings-step--muted">3</div>
       </div>
 
-      <!-- Regular settings + onboarding step 2 -->
-      <div *ngIf="(isOnboarding && hasOrganization) || (!isOnboarding && hasOrganization)" class="space-y-6">
+      <div>
+        <span class="mono-tag"><span class="mono-dot" style="--dot-color: var(--sig-red);"></span>Onboarding</span>
+        <h1 class="page-title">Welcome to {{ brandName }}</h1>
+        <p class="page-subtitle">Create a new organization workspace or join an existing team.</p>
+      </div>
 
-        <header *ngIf="!isOnboarding" class="page-header">
-          <h1 class="page-title">Settings</h1>
-          <p class="page-subtitle">Manage appearance, account preferences, and organization configuration.</p>
-        </header>
-
-        <div *ngIf="isOnboarding" class="flex items-center gap-4 mb-4">
-          <div class="settings-step settings-step--done">✓</div>
-          <div class="settings-step-line"></div>
-          <div class="settings-step settings-step--active">2</div>
-          <div class="settings-step-line settings-step-line--muted"></div>
-          <div class="settings-step settings-step--muted">3</div>
+      <section class="wb-panel">
+        <div class="wb-panel__head">
+          <div>
+            <h2 class="wb-panel__title">Step 1: Choose Your Organization</h2>
+            <p class="wb-panel__desc">Tenant isolation scopes your agents, tools, documents, and encrypted keys.</p>
+          </div>
         </div>
 
-        <!-- Appearance -->
-        <section *ngIf="!isOnboarding" class="settings-section card p-8 rounded-2xl">
-          <div class="settings-section__head">
-            <div class="settings-section__icon settings-section__icon--accent">◐</div>
-            <div>
-              <h3 class="settings-section__title">Appearance</h3>
-              <p class="settings-section__desc muted">Choose how {{ brandName }} looks on your device.</p>
-            </div>
-          </div>
-
-          <div class="theme-picker">
-            <button *ngFor="let option of themeOptions"
-                    type="button"
-                    class="theme-picker__option"
-                    [class.theme-picker__option--active]="themeMode === option.id"
-                    (click)="setTheme(option.id)">
-              <span class="theme-picker__label">{{ option.label }}</span>
-              <span class="theme-picker__desc">{{ option.description }}</span>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 divide-y md:divide-y-0 md:divide-x divide-theme">
+          <div class="pb-6 md:pb-0 md:pr-6 flex flex-col">
+            <span class="mono-tag mb-2"><span class="mono-dot" style="--dot-color: var(--sig-green);"></span>Create New</span>
+            <p class="text-sm muted mb-4">Start a new organization as owner and generate an invite code.</p>
+            <input type="text" [(ngModel)]="newOrgName" placeholder="e.g., Acme Labs" class="input-field" />
+            <button (click)="createOrganization()"
+                    [disabled]="!newOrgName.trim() || isCreatingOrg"
+                    class="w-full py-2.5 px-4 btn-accent disabled:opacity-40 mt-4">
+              {{ isCreatingOrg ? 'Creating...' : 'Create Organization' }}
             </button>
           </div>
-        </section>
 
-        <!-- Account -->
-        <section *ngIf="!isOnboarding" class="settings-section card p-8 rounded-2xl">
-          <div class="settings-section__head">
-            <div class="settings-section__icon settings-section__icon--accent">👤</div>
-            <div>
-              <h3 class="settings-section__title">Account</h3>
-              <p class="settings-section__desc muted">Profile details and quick navigation.</p>
+          <div class="pt-6 md:pt-0 md:pl-6 flex flex-col">
+            <span class="mono-tag mb-2"><span class="mono-dot" style="--dot-color: var(--sig-cyan);"></span>Join Existing</span>
+            <p class="text-sm muted mb-4">Join an existing organization with the UUID and invite code from your admin.</p>
+            <input type="text" [(ngModel)]="joinOrgId" placeholder="Workspace ID (UUID)" class="input-field font-mono text-sm" />
+            <input type="text" [(ngModel)]="joinInviteCode" placeholder="Invite code" class="input-field font-mono text-sm mt-3" />
+            <div *ngIf="joinErrorMessage" class="alert-danger text-xs font-mono p-3 rounded mt-3">
+              {{ joinErrorMessage }}
             </div>
-          </div>
-
-          <div class="info-tile mb-4">
-            <div class="info-tile__label">Signed in as</div>
-            <div class="info-tile__value">{{ userEmail || '—' }}</div>
-          </div>
-
-          <div class="settings-link-grid">
-            <a routerLink="/profile" class="settings-link-card">Open Profile</a>
-            <a routerLink="/workspace" class="settings-link-card">Open Workspace</a>
-            <a routerLink="/documents" class="settings-link-card">Documents</a>
-            <a routerLink="/tools/create" class="settings-link-card">Tool Builder</a>
-            <a routerLink="/agents/create" class="settings-link-card">Agent Builder</a>
-          </div>
-
-          <button type="button" (click)="logout()" class="settings-logout-btn mt-4">Sign out</button>
-        </section>
-
-        <!-- Organization -->
-        <section *ngIf="!isOnboarding" class="settings-section card p-8 rounded-2xl">
-          <div class="settings-section__head">
-            <div class="settings-section__icon settings-section__icon--accent">🏢</div>
-            <div>
-              <h3 class="settings-section__title">Organization</h3>
-              <p class="settings-section__desc muted">Your active workspace and organization ID.</p>
-            </div>
-          </div>
-
-          <div class="grid grid-cols-1 gap-4">
-            <div class="info-tile">
-              <div class="info-tile__label">Organization name</div>
-              <div class="info-tile__value">{{ selectedOrganizationName }}</div>
-            </div>
-
-            <div class="info-tile">
-              <div class="info-tile__label">Organization ID</div>
-              <div class="info-tile__value font-mono text-sm break-all">{{ selectedOrgId }}</div>
-              <button type="button" (click)="copyOrgId()" class="px-3 py-1 btn-accent rounded text-sm mt-3">Copy ID</button>
-            </div>
-
-            <div class="info-tile">
-              <div class="info-tile__label">Invite code</div>
-              <div class="info-tile__value font-mono text-sm break-all">{{ selectedOrganizationInviteCode || '—' }}</div>
-              <div class="flex items-center gap-2 mt-3">
-                <button type="button" (click)="copyInviteCode()" [disabled]="!selectedOrganizationInviteCode" class="px-3 py-1 btn-accent rounded text-sm disabled:opacity-50">Copy Invite Code</button>
-                <button type="button" (click)="rotateInviteCode()" [disabled]="isRotatingInvite" class="px-3 py-1 btn-secondary rounded text-sm disabled:opacity-50">{{ isRotatingInvite ? 'Rotating...' : 'Rotate' }}</button>
-              </div>
-            </div>
-
-            <div *ngIf="organizations.length > 1">
-              <label class="block text-sm font-semibold text-default mb-2">Switch organization</label>
-              <select [(ngModel)]="selectedOrgId" (ngModelChange)="onOrgChange()" class="select-field">
-                <option *ngFor="let org of organizations" [value]="org.id">{{ org.name }}</option>
-              </select>
-            </div>
-          </div>
-        </section>
-
-        <!-- API Keys -->
-        <section class="settings-section api-key-section card p-8 rounded-2xl">
-          <div class="settings-section__head">
-            <div class="settings-section__icon settings-section__icon--success">🔐</div>
-            <div>
-              <h3 class="settings-section__title">
-                {{ isOnboarding ? 'Step 2: Add Your API Key' : 'API Keys (BYOK)' }}
-              </h3>
-              <p class="settings-section__desc muted">
-                {{ isOnboarding ? 'Provide your own LLM API key. Keys are encrypted with Fernet (AES-128-CBC + HMAC-SHA256).' : 'Securely store LLM provider keys for your organization.' }}
-              </p>
-            </div>
-          </div>
-
-          <div class="flex flex-col gap-4">
-            <div>
-              <label class="block text-sm font-semibold text-default mb-2">AI Provider</label>
-              <select [(ngModel)]="provider" class="select-field text-sm">
-                <option *ngFor="let p of keyProviders" [value]="p.id">{{ p.label }}</option>
-              </select>
-              <p class="text-xs muted mt-2">
-                Gemini keys: <a href="https://ai.google.dev" target="_blank" rel="noopener" class="link-accent">ai.google.dev</a>
-                • NVIDIA NIM free dev keys: <a href="https://build.nvidia.com/settings" target="_blank" rel="noopener" class="link-accent">build.nvidia.com</a>
-              </p>
-            </div>
-
-            <div *ngIf="embedrouteStatus" class="info-tile">
-              <div class="info-tile__label">Accelerated Runtime (EmbedRoute / Zero-CUDA)</div>
-              <div class="info-tile__value text-sm">
-                Status: {{ embedrouteStatus.status }}
-                <span *ngIf="embedrouteStatus.url" class="muted font-mono ml-2">{{ embedrouteStatus.url }}</span>
-              </div>
-              <div *ngIf="embedrouteStatus.models?.length" class="text-xs muted mt-1">
-                Loaded models: {{ embedrouteStatus.models.join(', ') }}
-              </div>
-            </div>
-
-            <div>
-              <label class="block text-sm font-semibold text-default mb-2">API Key</label>
-              <input type="password" [(ngModel)]="rawApiKey" placeholder="AIzaSy..." class="input-field text-sm font-mono">
-              <p class="text-xs muted mt-2">Your key is encrypted immediately and never logged.</p>
-            </div>
-
-            <button (click)="addApiKey()"
-                    [disabled]="!rawApiKey.trim() || isAddingKey || !selectedOrgId"
-                    class="w-full py-3 px-4 btn-accent font-semibold rounded-lg disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-lg">
-              {{ isAddingKey ? 'Encrypting...' : (isEditingSecret ? 'Update Key' : 'Encrypt & Save Key') }}
+            <button (click)="joinOrganization()"
+                    [disabled]="!joinOrgId.trim() || !joinInviteCode.trim() || isJoiningOrg"
+                    class="w-full py-2.5 px-4 btn-accent disabled:opacity-40 mt-4">
+              {{ isJoiningOrg ? 'Joining...' : 'Join Organization' }}
             </button>
+          </div>
+        </div>
+      </section>
+    </div>
 
-            <div *ngIf="keySuccessMessage"
-                 class="p-4 rounded-lg text-sm font-medium"
-                 [ngClass]="keySuccessMessage.includes('✅') ? 'alert-success' : 'alert-danger'">
-              {{ keySuccessMessage }}
+    <!-- Regular settings + onboarding step 2 -->
+    <div *ngIf="(isOnboarding && hasOrganization) || (!isOnboarding && hasOrganization)">
+
+      <header *ngIf="!isOnboarding" class="page-header">
+        <div class="page-header__copy">
+          <span class="mono-tag"><span class="mono-dot" style="--dot-color: var(--sig-amber);"></span>05 / Platform Control</span>
+          <h1 class="page-title">Settings</h1>
+          <p class="page-subtitle">Manage appearance, tenant organization, EmbedRoute runtime status, and encrypted BYOK API keys.</p>
+        </div>
+        <a routerLink="/workspace" class="btn-ghost flex-shrink-0">← Back to Workspace</a>
+      </header>
+
+      <div *ngIf="isOnboarding" class="max-w-3xl mx-auto flex items-center gap-4 mb-8">
+        <div class="settings-step settings-step--done">1</div>
+        <div class="settings-step-line"></div>
+        <div class="settings-step settings-step--active">2</div>
+        <div class="settings-step-line settings-step-line--muted"></div>
+        <div class="settings-step settings-step--muted">3</div>
+      </div>
+
+      <div [class]="isOnboarding ? 'max-w-3xl mx-auto space-y-6' : 'wb-grid-2 wb-grid-2--even'">
+
+        <!-- LEFT COLUMN: APPEARANCE + ACCOUNT + ORG -->
+        <div *ngIf="!isOnboarding" class="space-y-6">
+          <section class="wb-panel">
+            <div class="wb-panel__head">
+              <div>
+                <span class="mono-tag"><span class="mono-dot" style="--dot-color: var(--sig-yellow);"></span>Appearance</span>
+                <h2 class="wb-panel__title">Interface Theme</h2>
+                <p class="wb-panel__desc">Switch between Obsidian dark ground and Warm Stone light ground.</p>
+              </div>
             </div>
 
-            <div *ngIf="currentSecrets && currentSecrets.length > 0" class="mt-2">
-              <h4 class="text-sm font-semibold text-default mb-2">Saved Keys</h4>
-              <div class="space-y-3">
-                <div *ngFor="let s of currentSecrets" class="info-tile flex items-center justify-between gap-3">
-                  <div class="text-sm">
-                    <div class="font-semibold">{{ s.provider }}</div>
-                    <div class="text-xs muted">Preview: {{ s.key_preview }}</div>
-                  </div>
-                  <div class="flex items-center gap-2">
-                    <button (click)="editSecret(s)" class="px-3 py-1 btn-accent rounded text-sm">Edit</button>
-                    <button (click)="deleteSecret(s.id)" class="px-3 py-1 btn-danger rounded text-sm">Delete</button>
-                  </div>
+            <div class="theme-picker">
+              <button *ngFor="let option of themeOptions"
+                      type="button"
+                      class="theme-picker__option"
+                      [class.theme-picker__option--active]="themeMode === option.id"
+                      (click)="setTheme(option.id)">
+                <span class="theme-picker__label">{{ option.label }}</span>
+                <span class="theme-picker__desc">{{ option.description }}</span>
+              </button>
+            </div>
+          </section>
+
+          <section class="wb-panel">
+            <div class="wb-panel__head">
+              <div>
+                <span class="mono-tag"><span class="mono-dot" style="--dot-color: var(--sig-indigo);"></span>Account</span>
+                <h2 class="wb-panel__title">Session &amp; Navigation</h2>
+                <p class="wb-panel__desc">Authenticated workspace shortcuts.</p>
+              </div>
+              <button type="button" (click)="logout()" class="settings-logout-btn flex-shrink-0">Sign out</button>
+            </div>
+
+            <div class="info-tile mb-4">
+              <div class="info-tile__label">Signed in as</div>
+              <div class="info-tile__value font-mono text-sm">{{ userEmail || '—' }}</div>
+            </div>
+
+            <div class="settings-link-grid">
+              <a routerLink="/profile" class="settings-link-card">Profile</a>
+              <a routerLink="/workspace" class="settings-link-card">Workspace</a>
+              <a routerLink="/documents" class="settings-link-card">Documents</a>
+              <a routerLink="/tools/create" class="settings-link-card">Tools &amp; MCP</a>
+              <a routerLink="/agents/create" class="settings-link-card">Agents</a>
+              <a routerLink="/landing" class="settings-link-card">Showcase</a>
+            </div>
+          </section>
+
+          <section class="wb-panel">
+            <div class="wb-panel__head">
+              <div>
+                <span class="mono-tag"><span class="mono-dot" style="--dot-color: var(--sig-cyan);"></span>Tenant</span>
+                <h2 class="wb-panel__title">Organization</h2>
+                <p class="wb-panel__desc">Active workspace ID and rotatable invite token.</p>
+              </div>
+            </div>
+
+            <div class="space-y-3">
+              <div class="info-tile">
+                <div class="info-tile__label">Organization Name</div>
+                <div class="info-tile__value">{{ selectedOrganizationName }}</div>
+              </div>
+
+              <div class="info-tile">
+                <div class="info-tile__label">Organization ID</div>
+                <div class="info-tile__value font-mono text-xs break-all">{{ selectedOrgId }}</div>
+                <button type="button" (click)="copyOrgId()" class="px-3 py-1.5 btn-secondary mt-3">Copy ID</button>
+              </div>
+
+              <div class="info-tile">
+                <div class="info-tile__label">Invite Code</div>
+                <div class="info-tile__value font-mono text-xs break-all">{{ selectedOrganizationInviteCode || '—' }}</div>
+                <div class="flex flex-wrap items-center gap-2 mt-3">
+                  <button type="button" (click)="copyInviteCode()" [disabled]="!selectedOrganizationInviteCode" class="px-3 py-1.5 btn-secondary disabled:opacity-40">Copy Code</button>
+                  <button type="button" (click)="rotateInviteCode()" [disabled]="isRotatingInvite" class="px-3 py-1.5 btn-secondary disabled:opacity-40">{{ isRotatingInvite ? 'Rotating...' : 'Rotate' }}</button>
+                </div>
+              </div>
+
+              <div *ngIf="organizations.length > 1">
+                <label class="field-lbl">Switch Organization</label>
+                <select [(ngModel)]="selectedOrgId" (ngModelChange)="onOrgChange()" class="select-field">
+                  <option *ngFor="let org of organizations" [value]="org.id">{{ org.name }}</option>
+                </select>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <!-- RIGHT COLUMN: BYOK API KEYS & RUNTIME -->
+        <section class="wb-panel api-key-section space-y-5">
+          <div class="wb-panel__head">
+            <div>
+              <span class="mono-tag"><span class="mono-dot" style="--dot-color: var(--sig-green);"></span>Encryption Vault</span>
+              <h2 class="wb-panel__title">{{ isOnboarding ? 'Step 2: Add Your API Key' : 'API Keys (BYOK)' }}</h2>
+              <p class="wb-panel__desc">Encrypted with Fernet (AES-128-CBC + HMAC-SHA256) and never logged.</p>
+            </div>
+          </div>
+
+          <div *ngIf="embedrouteStatus" class="info-tile runtime-tile">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <span class="info-tile__label mb-0">EmbedRoute GPU Runtime</span>
+              <span class="runtime-pill" [class.is-on]="embedrouteStatus.status === 'online'">{{ embedrouteStatus.status }}</span>
+            </div>
+            <div *ngIf="embedrouteStatus.url" class="text-xs font-mono muted mt-1.5">{{ embedrouteStatus.url }}</div>
+            <div *ngIf="embedrouteStatus.models?.length" class="text-xs font-mono muted mt-1">
+              Models: {{ embedrouteStatus.models.join(', ') }}
+            </div>
+          </div>
+
+          <div>
+            <label class="field-lbl">AI Provider</label>
+            <select [(ngModel)]="provider" class="select-field text-sm">
+              <option *ngFor="let p of keyProviders" [value]="p.id">{{ p.label }}</option>
+            </select>
+            <p class="text-xs muted mt-2 font-mono">
+              Gemini: <a href="https://ai.google.dev" target="_blank" rel="noopener" class="link-accent">ai.google.dev</a>
+              · NVIDIA NIM: <a href="https://build.nvidia.com/settings" target="_blank" rel="noopener" class="link-accent">build.nvidia.com</a>
+            </p>
+          </div>
+
+          <div>
+            <label class="field-lbl">API Key</label>
+            <input type="password" [(ngModel)]="rawApiKey" placeholder="Paste provider API key..." class="input-field text-sm font-mono">
+          </div>
+
+          <button (click)="addApiKey()"
+                  [disabled]="!rawApiKey.trim() || isAddingKey || !selectedOrgId"
+                  class="w-full py-2.5 px-4 btn-accent disabled:opacity-40">
+            {{ isAddingKey ? 'Encrypting...' : (isEditingSecret ? 'Update Key' : 'Encrypt & Save Key') }}
+          </button>
+
+          <div *ngIf="keySuccessMessage"
+               class="p-3 rounded text-xs font-mono"
+               [ngClass]="keyStatus === 'success' ? 'alert-success' : 'alert-danger'">
+            {{ keySuccessMessage }}
+          </div>
+
+          <div *ngIf="currentSecrets && currentSecrets.length > 0" class="pt-3 border-t border-theme">
+            <span class="mono-tag mb-3"><span class="mono-dot" style="--dot-color: var(--sig-green);"></span>Saved Keys ({{ currentSecrets.length }})</span>
+            <div class="space-y-2.5 mt-2">
+              <div *ngFor="let s of currentSecrets" class="info-tile flex items-center justify-between gap-3 flex-wrap">
+                <div class="min-w-0">
+                  <div class="font-mono text-xs font-bold uppercase text-default">{{ s.provider }}</div>
+                  <div class="text-xs font-mono muted mt-0.5">{{ s.key_preview }}</div>
+                </div>
+                <div class="flex items-center gap-2 flex-shrink-0">
+                  <button (click)="editSecret(s)" class="px-3 py-1.5 btn-secondary">Edit</button>
+                  <button (click)="deleteSecret(s.id)" class="px-3 py-1.5 btn-danger">Delete</button>
                 </div>
               </div>
             </div>
           </div>
 
-          <div *ngIf="deletingSecretId" class="mt-4 p-4 alert-danger rounded-lg">
+          <div *ngIf="deletingSecretId" class="p-4 alert-danger rounded">
             <div class="flex flex-wrap items-center justify-between gap-3">
-              <div class="text-sm text-danger">Are you sure you want to delete this API key?</div>
+              <div class="text-xs font-mono">Delete this encrypted API key?</div>
               <div class="flex items-center gap-2">
-                <button (click)="confirmDeleteSecret()" class="px-3 py-1 btn-danger rounded">Yes, delete</button>
-                <button (click)="cancelDeleteSecret()" class="px-3 py-1 btn-secondary rounded">Cancel</button>
+                <button (click)="confirmDeleteSecret()" class="px-3 py-1.5 btn-danger">Yes, delete</button>
+                <button (click)="cancelDeleteSecret()" class="px-3 py-1.5 btn-secondary">Cancel</button>
               </div>
             </div>
           </div>
         </section>
-
-        <div *ngIf="isOnboarding && keySuccessMessage.includes('✅')" class="text-center py-8">
-          <p class="muted mb-4">Your organization is ready! Redirecting to workspace...</p>
-          <div class="inline-flex items-center gap-2 px-6 py-3 btn-success rounded-lg font-semibold shadow-lg">
-            <span class="w-2 h-2 rounded-full status-dot animate-pulse"></span>
-            Setup Complete
-          </div>
-        </div>
       </div>
 
+      <div *ngIf="isOnboarding && keyStatus === 'success'" class="text-center py-8">
+        <p class="muted font-mono text-xs mb-4">Your organization is ready. Redirecting to workspace...</p>
+        <div class="inline-flex items-center gap-2 px-5 py-2.5 btn-success">
+          <span class="w-2 h-2 rounded-full bg-black animate-pulse"></span>
+          Setup Complete
+        </div>
+      </div>
     </div>
-  </main>
+
+  </div>
 </div>

@@ -54,6 +54,7 @@ export class SettingsComponent implements OnInit, OnDestroy {
   rawApiKey = '';
   isAddingKey = false;
   keySuccessMessage = '';
+  keyStatus: 'success' | 'error' | null = null;
   currentSecrets: Secret[] = [];
   isEditingSecret = false;
   editingSecretId: string | null = null;
@@ -291,7 +292,8 @@ export class SettingsComponent implements OnInit, OnDestroy {
         next: (res) => {
           this.rawApiKey = '';
           this.isAddingKey = false;
-          this.keySuccessMessage = `✅ Key updated. Preview: ${res.key_preview}`;
+          this.keyStatus = 'success';
+          this.keySuccessMessage = `Key updated. Preview: ${res.key_preview}`;
           this.onOrgChange();
           this.isEditingSecret = false;
           this.editingSecretId = null;
@@ -300,6 +302,7 @@ export class SettingsComponent implements OnInit, OnDestroy {
         error: (err) => {
           console.error(err);
           this.isAddingKey = false;
+          this.keyStatus = 'error';
           this.keySuccessMessage = 'Error: Could not update API key.';
           this.toast.push('Error updating API key', 'error');
         }
@@ -309,7 +312,8 @@ export class SettingsComponent implements OnInit, OnDestroy {
         next: (res) => {
           this.rawApiKey = '';
           this.isAddingKey = false;
-          this.keySuccessMessage = `✅ Key securely encrypted and stored. Preview: ${res.key_preview}`;
+          this.keyStatus = 'success';
+          this.keySuccessMessage = `Key securely encrypted and stored. Preview: ${res.key_preview}`;
           this.onOrgChange();
           this.toast.push('API key saved', 'success');
 
@@ -322,6 +326,7 @@ export class SettingsComponent implements OnInit, OnDestroy {
         error: (err) => {
           console.error(err);
           this.isAddingKey = false;
+          this.keyStatus = 'error';
           this.keySuccessMessage = 'Error: Could not save API key.';
           this.toast.push('Error saving API key', 'error');
         }
@@ -343,13 +348,15 @@ export class SettingsComponent implements OnInit, OnDestroy {
     }
     this.api.deleteSecret(this.selectedOrgId, this.deletingSecretId).subscribe({
       next: () => {
-        this.keySuccessMessage = '✅ API Key deleted successfully.';
+        this.keyStatus = 'success';
+        this.keySuccessMessage = 'API key deleted successfully.';
         this.deletingSecretId = null;
         this.onOrgChange();
         this.toast.push('API key deleted', 'success');
       },
       error: (err) => {
         console.error(err);
+        this.keyStatus = 'error';
         this.keySuccessMessage = 'Error: Could not delete API key.';
         this.deletingSecretId = null;
         this.toast.push('Error deleting API key', 'error');

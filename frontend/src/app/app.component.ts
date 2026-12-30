@@ -30,6 +30,7 @@ export class AppComponent implements OnInit, OnDestroy {
   showKeyDropdown: boolean = false;
   secretSummary: any[] | null = null;
   showProfileDropdown: boolean = false;
+  mobileMenuOpen: boolean = false;
   darkMode: boolean = false;
 
   isLoginPage$: Observable<boolean> = this.router.events.pipe(

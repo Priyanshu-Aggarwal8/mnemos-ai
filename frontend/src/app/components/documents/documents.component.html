@@ -1,39 +1,88 @@
 <div class="page-shell">
-  <div class="page-container page-container--wide">
+  <div class="page-container">
     <header class="page-header">
-      <div>
-        <h1 class="page-title">Organization Documents</h1>
-        <p class="page-subtitle">View and manage documents ingested into this organization's workspace.</p>
+      <div class="page-header__copy">
+        <span class="mono-tag"><span class="mono-dot" style="--dot-color: var(--sig-cyan);"></span>04 / Hybrid RAG Corpus</span>
+        <h1 class="page-title">Documents</h1>
+        <p class="page-subtitle">Manage PDFs indexed in PostgreSQL with HNSW dense vectors and GIN BM25 lexical search.</p>
+      </div>
+      <div class="flex items-center gap-2 flex-shrink-0">
+        <label class="btn-accent py-2 px-4 cursor-pointer">
+          + Upload PDF
+          <input type="file" accept="application/pdf" (change)="onFileSelected($event)" class="hidden" />
+        </label>
+        <a routerLink="/workspace" class="btn-ghost">← Workspace</a>
       </div>
     </header>
 
-    <div *ngIf="loading" class="text-sm muted">Loading...</div>
-    <div *ngIf="documents.length === 0 && !loading" class="info-tile text-sm muted">No documents uploaded yet.</div>
-
-    <div class="space-y-3">
-      <div *ngFor="let d of documents" class="info-tile flex items-center justify-between gap-4 flex-wrap">
-        <div class="min-w-0">
-          <div class="info-tile__value truncate">{{ d.filename }}</div>
-          <div class="info-tile__meta">Chunks: {{ d.count ?? d.chunks }} • Uploaded: {{ d.uploaded_at || d.latest_created_at | date:'short' }}</div>
-        </div>
-        <div class="flex items-center gap-2 flex-shrink-0">
-          <label class="px-3 py-1 btn-accent rounded cursor-pointer text-sm">
-            Replace
-            <input type="file" accept="application/pdf" (change)="onFileSelected($event, d.filename)" class="hidden" />
-          </label>
-          <button (click)="confirmDelete(d.filename)" class="px-3 py-1 btn-danger rounded text-sm">Delete</button>
-        </div>
+    <div class="wb-stats">
+      <div class="wb-stat">
+        <span class="wb-stat__lbl">Indexed PDFs</span>
+        <span class="wb-stat__val">{{ documents.length }}</span>
+      </div>
+      <div class="wb-stat">
+        <span class="wb-stat__lbl">Total Chunks</span>
+        <span class="wb-stat__val">{{ totalChunks }}</span>
+      </div>
+      <div class="wb-stat">
+        <span class="wb-stat__lbl">Retrieval Mode</span>
+        <span class="wb-stat__val wb-stat__val--mono" style="color: var(--sig-cyan);">HNSW + BM25</span>
+      </div>
+      <div class="wb-stat">
+        <span class="wb-stat__lbl">Vector Width</span>
+        <span class="wb-stat__val wb-stat__val--mono">384D · RRF k=60</span>
       </div>
     </div>
 
-    <div *ngIf="deletingFilename" class="mt-4 p-4 alert-danger rounded-lg">
-      <div class="flex items-center justify-between gap-4 flex-wrap">
-        <div class="text-sm">Delete <strong>{{ deletingFilename }}</strong>?</div>
-        <div class="flex items-center gap-2">
-          <button (click)="doDelete()" class="px-3 py-1 btn-danger rounded text-sm">Yes, delete</button>
-          <button (click)="cancelDelete()" class="px-3 py-1 btn-secondary rounded text-sm">Cancel</button>
+    <section class="wb-panel">
+      <div class="wb-panel__head">
+        <div>
+          <span class="mono-tag"><span class="mono-dot" style="--dot-color: var(--sig-green);"></span>Corpus Index</span>
+          <h2 class="wb-panel__title">Organization Files</h2>
+          <p class="wb-panel__desc">Replace re-indexes a file cleanly in place without orphaned chunks.</p>
+        </div>
+        <button type="button" (click)="loadDocs()" class="btn-secondary py-1.5 px-3">Refresh</button>
+      </div>
+
+      <div *ngIf="loading" class="text-xs muted font-mono py-4">Loading documents...</div>
+
+      <div *ngIf="documents.length === 0 && !loading" class="info-tile text-xs muted font-mono">
+        No documents uploaded yet. Use "+ Upload PDF" above to index knowledge for your agents.
+      </div>
+
+      <div *ngIf="documents.length > 0" class="doc-table">
+        <div class="doc-table__head">
+          <span>Filename</span>
+          <span>Chunks</span>
+          <span>Uploaded</span>
+          <span class="text-right">Actions</span>
+        </div>
+
+        <div *ngFor="let d of documents" class="doc-table__row">
+          <div class="min-w-0">
+            <div class="doc-name truncate">{{ d.filename }}</div>
+          </div>
+          <div class="font-mono text-xs muted">{{ d.count ?? d.chunks }}</div>
+          <div class="font-mono text-xs muted">{{ d.uploaded_at || d.latest_created_at | date:'short' }}</div>
+          <div class="flex items-center justify-end gap-2">
+            <label class="px-3 py-1.5 btn-secondary cursor-pointer">
+              Replace
+              <input type="file" accept="application/pdf" (change)="onFileSelected($event, d.filename)" class="hidden" />
+            </label>
+            <button type="button" (click)="confirmDelete(d.filename)" class="px-3 py-1.5 btn-danger">Delete</button>
+          </div>
         </div>
       </div>
-    </div>
+
+      <div *ngIf="deletingFilename" class="mt-4 p-4 alert-danger rounded">
+        <div class="flex items-center justify-between gap-4 flex-wrap">
+          <div class="text-xs font-mono">Delete <strong>{{ deletingFilename }}</strong> and all indexed chunks?</div>
+          <div class="flex items-center gap-2">
+            <button type="button" (click)="doDelete()" class="px-3 py-1.5 btn-danger">Yes, delete</button>
+            <button type="button" (click)="cancelDelete()" class="px-3 py-1.5 btn-secondary">Cancel</button>
+          </div>
+        </div>
+      </div>
+    </section>
   </div>
 </div>

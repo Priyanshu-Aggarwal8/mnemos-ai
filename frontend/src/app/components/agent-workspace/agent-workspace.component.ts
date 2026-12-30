@@ -202,6 +202,7 @@ export class AgentWorkspaceComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit() {
+    this.applyResponsivePanels();
     this.orgIdSub = this.auth.orgId$.subscribe({
       next: (orgId) => {
         this.orgId = orgId;
@@ -308,6 +309,23 @@ export class AgentWorkspaceComponent implements OnInit, OnDestroy {
     } else {
       const delta = this.dragStartX - event.clientX;
       this.rightWidth = this.clamp(this.dragStartWidth + delta, RIGHT_MIN, RIGHT_MAX);
+    }
+  }
+
+  @HostListener('window:resize')
+  onWindowResize(): void {
+    this.applyResponsivePanels();
+  }
+
+  private applyResponsivePanels(): void {
+    const w = window.innerWidth;
+    if (w < 860) {
+      this.leftCollapsed = true;
+      this.rightCollapsed = true;
+    } else if (w < 1120) {
+      this.leftCollapsed = true;
+      this.rightCollapsed = false;
+      this.rightWidth = Math.min(this.rightWidth, 236);
     }
   }
 

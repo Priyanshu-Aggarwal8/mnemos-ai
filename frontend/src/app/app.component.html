@@ -15,16 +15,19 @@
         <a routerLink="/workspace"
            routerLinkActive="is-active"
            [routerLinkActiveOptions]="{ exact: true }"
-           class="app-header__nav">
+           class="app-header__nav app-header__nav--sm">
           <span class="app-header__nav-label app-header__nav-label--new">Workspace</span>
         </a>
-        <a routerLink="/tools/create" routerLinkActive="is-active" class="app-header__nav hidden sm:inline-flex">
+        <a routerLink="/tools/create" routerLinkActive="is-active" class="app-header__nav app-header__nav--sm">
           <span class="app-header__nav-label">Tools</span>
         </a>
-        <a routerLink="/agents/create" routerLinkActive="is-active" class="app-header__nav hidden sm:inline-flex">
+        <a routerLink="/agents/create" routerLinkActive="is-active" class="app-header__nav app-header__nav--sm">
           <span class="app-header__nav-label">Agents</span>
         </a>
-        <a routerLink="/settings" routerLinkActive="is-active" class="app-header__nav hidden md:inline-flex">
+        <a routerLink="/documents" routerLinkActive="is-active" class="app-header__nav app-header__nav--md">
+          <span class="app-header__nav-label">Docs</span>
+        </a>
+        <a routerLink="/settings" routerLinkActive="is-active" class="app-header__nav app-header__nav--sm">
           <span class="app-header__nav-label">Settings</span>
         </a>
 
@@ -70,15 +73,28 @@
             </div>
           </div>
 
-          <a routerLink="/tools/create" class="ui-rainbow app-header__cta hidden lg:inline-flex">
+          <a routerLink="/tools/create" class="ui-rainbow app-header__cta app-header__cta--lg">
             MCP Studio
           </a>
+
+          <button type="button" (click)="mobileMenuOpen = !mobileMenuOpen" class="app-header__icon-btn app-header__menu-btn" aria-label="Toggle navigation">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="7" x2="21" y2="7"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="17" x2="21" y2="17"/></svg>
+          </button>
         </ng-template>
       </nav>
     </div>
+
+    <div *ngIf="mobileMenuOpen" class="app-header__mobile">
+      <a routerLink="/workspace" (click)="mobileMenuOpen = false" routerLinkActive="is-active">Workspace</a>
+      <a routerLink="/tools/create" (click)="mobileMenuOpen = false" routerLinkActive="is-active">Tools &amp; MCP</a>
+      <a routerLink="/agents/create" (click)="mobileMenuOpen = false" routerLinkActive="is-active">Agents</a>
+      <a routerLink="/documents" (click)="mobileMenuOpen = false" routerLinkActive="is-active">Documents</a>
+      <a routerLink="/settings" (click)="mobileMenuOpen = false" routerLinkActive="is-active">Settings</a>
+      <a routerLink="/profile" (click)="mobileMenuOpen = false" routerLinkActive="is-active">Profile</a>
+    </div>
   </header>
 
-  <main class="flex-1 overflow-auto w-full min-h-0">
+  <main class="flex-1 overflow-auto overflow-x-hidden w-full min-h-0 min-w-0">
     <router-outlet></router-outlet>
     <app-toasts></app-toasts>
   </main>

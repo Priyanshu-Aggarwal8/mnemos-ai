@@ -1,11 +1,22 @@
+.field-lbl {
+  display: block;
+  margin-bottom: 0.4rem;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
 .tool-picker__item {
   display: flex;
   align-items: flex-start;
-  gap: 0.75rem;
-  padding: 0.75rem 0.95rem;
+  gap: 0.65rem;
+  padding: 0.65rem 0.8rem;
   border-radius: var(--br-s);
   border: 1px solid var(--card-contrast);
-  background: var(--ground-deep);
+  background: var(--bg-main);
   cursor: pointer;
   transition: border-color 125ms ease-out, background 125ms ease-out;
 
@@ -21,7 +32,19 @@
 }
 
 .tool-picker__checkbox {
-  margin-top: 0.2rem;
+  margin-top: 0.15rem;
   flex-shrink: 0;
   accent-color: var(--sig-amber);
+}
+
+.agent-chip {
+  font-family: var(--font-mono);
+  font-size: 0.625rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  padding: 0.2rem 0.45rem;
+  border-radius: var(--br-xs);
+  background: var(--bg-surface);
+  border: 1px solid var(--card-contrast);
+  color: var(--text-secondary);
 }

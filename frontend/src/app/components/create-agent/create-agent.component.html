@@ -1,136 +1,155 @@
 <div class="page-shell">
   <div class="page-container">
     <header class="page-header">
-      <div>
-        <h1 class="page-title">Create Agent</h1>
-        <p class="page-subtitle">Define agents with custom prompts and models for your organization.</p>
+      <div class="page-header__copy">
+        <span class="mono-tag"><span class="mono-dot" style="--dot-color: var(--sig-cyan);"></span>03 / Agent Orchestration</span>
+        <h1 class="page-title">Agents Studio</h1>
+        <p class="page-subtitle">Define multi-provider agents, assign system prompts, and bind sandboxed tools or MCP servers.</p>
       </div>
-      <a routerLink="/workspace" class="btn-ghost">← Back to Workspace</a>
+      <a routerLink="/workspace" class="btn-ghost flex-shrink-0">← Back to Workspace</a>
     </header>
 
-    <div class="form-panel p-8 rounded-2xl space-y-5" [class.form-panel--editing]="isEditing">
-      <div *ngIf="isEditing" class="edit-banner">
-        Editing agent: {{ agentName || 'Untitled' }}
-      </div>
+    <div class="wb-grid-2">
+      <!-- LEFT: AGENT DEFINITION FORM -->
+      <section class="wb-panel space-y-5" [class.wb-panel--editing]="isEditing">
+        <div *ngIf="isEditing" class="edit-banner">
+          Editing agent: {{ agentName || 'Untitled' }}
+        </div>
 
-      <div>
-        <label class="block text-sm font-semibold text-default mb-2">Agent Name</label>
-        <input type="text" [(ngModel)]="agentName" placeholder="e.g., Research Assistant" class="input-field" />
-      </div>
+        <div class="wb-panel__head">
+          <div>
+            <span class="mono-tag"><span class="mono-dot" style="--dot-color: var(--sig-amber);"></span>Definition</span>
+            <h2 class="wb-panel__title">{{ isEditing ? 'Update Agent' : 'Create Agent' }}</h2>
+            <p class="wb-panel__desc">Each agent selects its own LLM provider, model, tools, and MCP bindings.</p>
+          </div>
+        </div>
 
-      <div>
-        <label class="block text-sm font-semibold text-default mb-2">Agent Purpose</label>
-        <input type="text" [(ngModel)]="agentPurpose" placeholder="e.g., Summarize internal documents" class="input-field" />
-      </div>
-
-      <div>
-        <label class="block text-sm font-semibold text-default mb-2">System Prompt</label>
-        <textarea [(ngModel)]="systemPrompt" rows="6" class="textarea-field" style="font-family: inherit;"></textarea>
-      </div>
-
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div>
-          <label class="block text-sm font-semibold text-default mb-2">LLM Provider</label>
-          <select [(ngModel)]="provider" (ngModelChange)="onProviderChange()" class="select-field">
-            <option *ngFor="let p of providerOptions" [value]="p.id">{{ p.label }}</option>
-          </select>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="field-lbl">Agent Name</label>
+            <input type="text" [(ngModel)]="agentName" placeholder="e.g., Research Assistant" class="input-field" />
+          </div>
+          <div>
+            <label class="field-lbl">Agent Purpose</label>
+            <input type="text" [(ngModel)]="agentPurpose" placeholder="e.g., Summarize internal documents" class="input-field" />
+          </div>
         </div>
 
         <div>
-          <label class="block text-sm font-semibold text-default mb-2">Model Name</label>
-          <select [(ngModel)]="modelName" class="select-field">
-            <option *ngFor="let m of modelOptions" [value]="m">{{ m }}</option>
-          </select>
-        </div>
-      </div>
-
-      <div *ngIf="provider === 'openai_compatible' || provider === 'ollama' || provider === 'embedroute'">
-        <label class="block text-sm font-semibold text-default mb-2">Custom Base URL (optional)</label>
-        <input type="url" [(ngModel)]="baseUrl" placeholder="Leave blank to use server default" class="input-field font-mono text-sm" />
-      </div>
-
-      <div>
-        <label class="block text-sm font-semibold text-default mb-2">Bound Tools</label>
-        <p class="text-xs muted mb-3">Select which organization tools this agent can use at runtime.</p>
-
-        <div *ngIf="availableTools.length === 0" class="info-tile text-sm muted">
-          No tools available yet. <a routerLink="/tools/create" class="link-accent">Create a tool</a> first.
+          <label class="field-lbl">System Prompt</label>
+          <textarea [(ngModel)]="systemPrompt" rows="7" class="textarea-field"></textarea>
         </div>
 
-        <div *ngIf="availableTools.length > 0" class="tool-picker space-y-2">
-          <label *ngFor="let tool of availableTools"
-                 class="tool-picker__item"
-                 [class.tool-picker__item--selected]="isToolSelected(tool.id)">
-            <input type="checkbox"
-                   [checked]="isToolSelected(tool.id)"
-                   (change)="toggleTool(tool.id)"
-                   class="tool-picker__checkbox" />
-            <div class="min-w-0">
-              <div class="text-sm font-medium text-default">{{ tool.name }}</div>
-              <div class="text-xs muted truncate">{{ tool.description }}</div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="field-lbl">LLM Provider</label>
+            <select [(ngModel)]="provider" (ngModelChange)="onProviderChange()" class="select-field">
+              <option *ngFor="let p of providerOptions" [value]="p.id">{{ p.label }}</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-lbl">Model Name</label>
+            <select [(ngModel)]="modelName" class="select-field">
+              <option *ngFor="let m of modelOptions" [value]="m">{{ m }}</option>
+            </select>
+          </div>
+        </div>
+
+        <div *ngIf="provider === 'openai_compatible' || provider === 'ollama' || provider === 'embedroute'">
+          <label class="field-lbl">Custom Base URL (optional)</label>
+          <input type="url" [(ngModel)]="baseUrl" placeholder="Leave blank to use server default" class="input-field font-mono text-sm" />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="field-lbl">Bound Tools ({{ selectedToolIds.length }})</label>
+            <div *ngIf="availableTools.length === 0" class="info-tile text-xs muted font-mono">
+              No tools yet. <a routerLink="/tools/create" class="link-accent">Create a tool</a>.
             </div>
-          </label>
-        </div>
-
-        <p *ngIf="selectedToolIds.length > 0" class="text-xs muted mt-2">
-          {{ selectedToolIds.length }} tool(s) selected
-        </p>
-      </div>
-
-      <div>
-        <label class="block text-sm font-semibold text-default mb-2">Bound MCP Servers</label>
-        <p class="text-xs muted mb-3">Attach external MCP tool servers registered in your organization.</p>
-
-        <div *ngIf="availableMcpServers.length === 0" class="info-tile text-sm muted">
-          No MCP servers registered yet. <a routerLink="/tools/create" class="link-accent">Register an MCP server</a>.
-        </div>
-
-        <div *ngIf="availableMcpServers.length > 0" class="tool-picker space-y-2">
-          <label *ngFor="let server of availableMcpServers"
-                 class="tool-picker__item"
-                 [class.tool-picker__item--selected]="isMcpSelected(server.id)">
-            <input type="checkbox"
-                   [checked]="isMcpSelected(server.id)"
-                   (change)="toggleMcpServer(server.id)"
-                   class="tool-picker__checkbox" />
-            <div class="min-w-0">
-              <div class="text-sm font-medium text-default">{{ server.name }}</div>
-              <div class="text-xs muted truncate">{{ server.endpoint_url || server.transport }} ({{ server.discovered_tools.length }} tool(s), {{ server.status }})</div>
+            <div *ngIf="availableTools.length > 0" class="tool-picker space-y-2">
+              <label *ngFor="let tool of availableTools"
+                     class="tool-picker__item"
+                     [class.tool-picker__item--selected]="isToolSelected(tool.id)">
+                <input type="checkbox"
+                       [checked]="isToolSelected(tool.id)"
+                       (change)="toggleTool(tool.id)"
+                       class="tool-picker__checkbox" />
+                <div class="min-w-0">
+                  <div class="text-xs font-mono font-semibold text-default truncate">{{ tool.name }}</div>
+                  <div class="text-xs muted truncate">{{ tool.description }}</div>
+                </div>
+              </label>
             </div>
-          </label>
-        </div>
-      </div>
+          </div>
 
-      <div class="flex gap-3">
-        <button (click)="saveAgent()"
-                [disabled]="!agentName.trim() || !agentPurpose.trim() || !systemPrompt.trim() || isSaving"
-                class="flex-1 py-3 px-4 btn-accent font-semibold rounded-lg disabled:opacity-50">
-          {{ isSaving ? 'Saving...' : (isEditing ? 'Update Agent' : 'Create Agent') }}
-        </button>
-        <button *ngIf="isEditing" (click)="resetForm()" class="btn-ghost py-3">Cancel</button>
-      </div>
-    </div>
-
-    <div *ngIf="savedAgents.length > 0" class="mt-10">
-      <h2 class="text-lg font-bold text-default mb-4">Organization Agents</h2>
-      <div class="space-y-3">
-        <div *ngFor="let agent of savedAgents"
-             class="info-tile"
-             [class.info-tile--active]="isEditing && editingAgentId === agent.id">
-          <div class="flex items-start justify-between gap-4">
-            <div class="min-w-0">
-              <div class="info-tile__value">{{ agent.name }}</div>
-              <div class="info-tile__meta">{{ agent.purpose }}</div>
-              <div class="info-tile__meta mt-1">Provider: {{ agent.provider || 'google' }} • Model: {{ agent.model_name }}</div>
-              <div class="info-tile__meta">Tools: {{ boundToolNames(agent) }}</div>
+          <div>
+            <label class="field-lbl">Bound MCP Servers ({{ selectedMcpServerIds.length }})</label>
+            <div *ngIf="availableMcpServers.length === 0" class="info-tile text-xs muted font-mono">
+              No MCP servers yet. <a routerLink="/tools/create" class="link-accent">Register one</a>.
             </div>
-            <div class="flex gap-2 flex-shrink-0">
-              <button (click)="editAgent(agent)" class="px-3 py-1 btn-accent rounded text-sm">Edit</button>
-              <button (click)="deleteAgent(agent.id)" class="px-3 py-1 btn-danger rounded text-sm">Delete</button>
+            <div *ngIf="availableMcpServers.length > 0" class="tool-picker space-y-2">
+              <label *ngFor="let server of availableMcpServers"
+                     class="tool-picker__item"
+                     [class.tool-picker__item--selected]="isMcpSelected(server.id)">
+                <input type="checkbox"
+                       [checked]="isMcpSelected(server.id)"
+                       (change)="toggleMcpServer(server.id)"
+                       class="tool-picker__checkbox" />
+                <div class="min-w-0">
+                  <div class="text-xs font-mono font-semibold text-default truncate">{{ server.name }}</div>
+                  <div class="text-xs muted truncate">{{ server.discovered_tools.length }} tool(s) · {{ server.status }}</div>
+                </div>
+              </label>
             </div>
           </div>
         </div>
-      </div>
+
+        <div class="flex gap-3 pt-1">
+          <button (click)="saveAgent()"
+                  [disabled]="!agentName.trim() || !agentPurpose.trim() || !systemPrompt.trim() || isSaving"
+                  class="flex-1 py-2.5 px-4 btn-accent disabled:opacity-40">
+            {{ isSaving ? 'Saving...' : (isEditing ? 'Update Agent' : 'Create Agent') }}
+          </button>
+          <button *ngIf="isEditing" (click)="resetForm()" class="btn-ghost py-2.5">Cancel</button>
+        </div>
+      </section>
+
+      <!-- RIGHT: SAVED AGENTS ROSTER -->
+      <section class="wb-panel">
+        <div class="wb-panel__head">
+          <div>
+            <span class="mono-tag"><span class="mono-dot" style="--dot-color: var(--sig-green);"></span>Active Roster</span>
+            <h2 class="wb-panel__title">Organization Agents ({{ savedAgents.length }})</h2>
+            <p class="wb-panel__desc">Agents ready to execute inside the workspace console.</p>
+          </div>
+        </div>
+
+        <div *ngIf="savedAgents.length === 0" class="info-tile text-xs muted font-mono">
+          No agents defined yet. Create your first agent on the left.
+        </div>
+
+        <div *ngIf="savedAgents.length > 0" class="space-y-3">
+          <div *ngFor="let agent of savedAgents"
+               class="info-tile"
+               [class.info-tile--active]="isEditing && editingAgentId === agent.id">
+            <div class="flex items-start justify-between gap-4 flex-wrap">
+              <div class="min-w-0 flex-1">
+                <div class="info-tile__value">{{ agent.name }}</div>
+                <div class="info-tile__meta">{{ agent.purpose }}</div>
+                <div class="flex flex-wrap gap-1.5 mt-2">
+                  <span class="agent-chip">{{ agent.provider || 'google' }}</span>
+                  <span class="agent-chip">{{ agent.model_name }}</span>
+                  <span class="agent-chip">Tools: {{ boundToolNames(agent) }}</span>
+                </div>
+              </div>
+              <div class="flex gap-2 flex-shrink-0">
+                <button (click)="editAgent(agent)" class="px-3 py-1.5 btn-secondary">Edit</button>
+                <button (click)="deleteAgent(agent.id)" class="px-3 py-1.5 btn-danger">Delete</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
     </div>
   </div>
 </div>

@@ -1,187 +1,218 @@
 <div class="page-shell">
   <div class="page-container">
     <header class="page-header">
-      <div>
-        <h1 class="page-title">Create Custom Tool</h1>
-        <p class="page-subtitle">Build Python tools validated in an isolated Python subprocess sandbox before they can be used by agents.</p>
+      <div class="page-header__copy">
+        <span class="mono-tag"><span class="mono-dot" style="--dot-color: var(--sig-lime);"></span>02 / Sandbox &amp; MCP Studio</span>
+        <h1 class="page-title">Tools &amp; MCP Servers</h1>
+        <p class="page-subtitle">Build isolated Python tools validated by AST + subprocess checks, or connect external Streamable HTTP MCP servers.</p>
       </div>
-      <a routerLink="/workspace" class="btn-ghost">← Back to Workspace</a>
+      <a routerLink="/workspace" class="btn-ghost flex-shrink-0">← Back to Workspace</a>
     </header>
 
-    <div class="form-panel p-8 rounded-2xl space-y-5" [class.form-panel--editing]="isEditing">
-      <div *ngIf="isEditing" class="edit-banner">
-        Editing tool: {{ toolName || 'Untitled' }}
-      </div>
-
-      <div class="sandbox-info card p-4 rounded-xl">
-        <div class="font-semibold text-default text-sm">Security pipeline</div>
-        <p class="text-xs muted mt-1">
-          Tools are statically analyzed for dangerous imports/calls, then executed in an isolated subprocess with restricted builtins.
-          Sensitive tools require human approval during agent runs.
-        </p>
-      </div>
-
-      <div>
-        <label class="block text-sm font-semibold text-default mb-2">Tool Name</label>
-        <input type="text" [(ngModel)]="toolName" (ngModelChange)="onCodeChange()" placeholder="e.g., summarize_text" class="input-field" />
-      </div>
-
-      <div>
-        <label class="block text-sm font-semibold text-default mb-2">Description</label>
-        <input type="text" [(ngModel)]="toolDescription" (ngModelChange)="onCodeChange()" placeholder="What does this tool do?" class="input-field" />
-      </div>
-
-      <div>
-        <label class="block text-sm font-semibold text-default mb-2">Python Code</label>
-        <textarea [(ngModel)]="toolCode" (ngModelChange)="onCodeChange()" rows="12" class="textarea-field"></textarea>
-        <p class="text-xs muted mt-2">Must define <code>run(input_string: str) -> str</code>. Blocked: os, sys, network, file I/O, eval/exec.</p>
-      </div>
-
-      <div>
-        <label class="block text-sm font-semibold text-default mb-2">Execution Runtime</label>
-        <select [(ngModel)]="toolRuntime" class="select-field">
-          <option value="cpu_sandbox">CPU Sandbox (isolated Python subprocess)</option>
-          <option value="gpu_worker">GPU Queue Worker (dedicated concurrency=1 queue)</option>
-        </select>
-      </div>
-
-      <div>
-        <label class="block text-sm font-semibold text-default mb-2">Sandbox test input</label>
-        <input type="text" [(ngModel)]="sandboxTestInput" class="input-field" placeholder="Sample input for sandbox test" />
-      </div>
-
-      <button type="button"
-              (click)="runSandboxTest()"
-              [disabled]="!toolCode.trim() || isSandboxTesting"
-              class="w-full py-3 px-4 btn-secondary font-semibold rounded-lg disabled:opacity-50">
-        {{ isSandboxTesting ? 'Running sandbox test...' : 'Run sandbox security test' }}
-      </button>
-
-      <div *ngIf="sandboxReport" class="sandbox-result rounded-xl p-4"
-           [class.sandbox-result--pass]="sandboxReport.passed"
-           [class.sandbox-result--fail]="!sandboxReport.passed">
-        <div class="flex flex-wrap items-center gap-2 mb-2">
-          <span class="font-semibold text-sm">{{ sandboxReport.passed ? 'Sandbox passed' : 'Sandbox failed' }}</span>
-          <span class="sandbox-badge" [attr.data-risk]="sandboxReport.risk_tier">{{ riskLabel(sandboxReport.risk_tier) }}</span>
-          <span *ngIf="sandboxReport.requires_approval" class="sandbox-badge sandbox-badge--approval">Requires approval at runtime</span>
+    <div class="wb-grid-2">
+      <!-- LEFT: PYTHON SANDBOX BUILDER -->
+      <section class="wb-panel space-y-5" [class.wb-panel--editing]="isEditing">
+        <div *ngIf="isEditing" class="edit-banner">
+          Editing tool: {{ toolName || 'Untitled' }}
         </div>
-        <ul *ngIf="sandboxReport.issues?.length" class="text-xs muted list-disc pl-5 space-y-1">
-          <li *ngFor="let issue of sandboxReport.issues">{{ issue }}</li>
-        </ul>
-        <ul *ngIf="sandboxReport.hints?.length" class="text-xs muted list-disc pl-5 space-y-1 mt-2">
-          <li *ngFor="let hint of sandboxReport.hints">{{ hint }}</li>
-        </ul>
-        <p *ngIf="sandboxReport.test_output" class="text-xs mt-2"><strong>Output:</strong> {{ sandboxReport.test_output }}</p>
-        <p *ngIf="sandboxReport.test_error" class="text-xs mt-2 text-danger">{{ sandboxReport.test_error }}</p>
-      </div>
 
-      <div class="flex gap-3">
-        <button (click)="saveTool()"
-                [disabled]="!toolName.trim() || !toolCode.trim() || isSaving || !sandboxPassed"
-                class="flex-1 py-3 px-4 btn-accent font-semibold rounded-lg disabled:opacity-50">
-          {{ isSaving ? 'Saving...' : (isEditing ? 'Update Tool' : 'Create Tool') }}
-        </button>
-        <button *ngIf="isEditing" (click)="resetForm()" class="btn-ghost py-3">Cancel</button>
-      </div>
-      <p *ngIf="!sandboxPassed" class="text-xs muted">Run and pass the sandbox test before saving.</p>
-    </div>
-
-    <div *ngIf="savedTools.length > 0" class="mt-10">
-      <h2 class="text-lg font-bold text-default mb-4">Organization Tools</h2>
-      <div class="space-y-3">
-        <div *ngFor="let tool of savedTools"
-             class="info-tile flex items-start justify-between gap-4"
-             [class.info-tile--active]="isEditing && editingToolId === tool.id">
-          <div class="min-w-0">
-            <div class="flex flex-wrap items-center gap-2">
-              <div class="info-tile__value">{{ tool.name }}</div>
-              <span class="sandbox-badge" [attr.data-risk]="tool.risk_tier">{{ riskLabel(tool.risk_tier) }}</span>
-              <span class="sandbox-badge" [class.sandbox-badge--fail]="tool.sandbox_status !== 'passed'">
-                {{ tool.sandbox_status === 'passed' ? 'Verified' : 'Unverified' }}
-              </span>
-              <span class="sandbox-badge">{{ tool.runtime === 'gpu_worker' ? 'GPU queue' : 'CPU sandbox' }}</span>
-            </div>
-            <div class="info-tile__meta">{{ tool.description }}</div>
-            <div *ngIf="tool.requires_approval" class="info-tile__meta mt-1">Human approval required at runtime</div>
-            <div *ngIf="isToolBound(tool)" class="info-tile__meta mt-1 text-danger">
-              Bound to: {{ boundAgentLabel(tool) }}
-            </div>
-          </div>
-          <div class="flex gap-2 flex-shrink-0">
-            <button (click)="editTool(tool)"
-                    [disabled]="isToolBound(tool)"
-                    class="px-3 py-1 btn-accent rounded text-sm disabled:opacity-40 disabled:cursor-not-allowed">
-              Edit
-            </button>
-            <button (click)="deleteTool(tool)"
-                    [disabled]="isToolBound(tool)"
-                    class="px-3 py-1 btn-danger rounded text-sm disabled:opacity-40 disabled:cursor-not-allowed">
-              Delete
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <div class="mt-12">
-      <h2 class="text-lg font-bold text-default mb-2">MCP Tool Servers (Streamable HTTP)</h2>
-      <p class="text-xs muted mb-4">Connect external Model Context Protocol servers, discover their tools, and bind them to agents.</p>
-
-      <div class="form-panel p-6 rounded-2xl space-y-4">
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="wb-panel__head">
           <div>
-            <label class="block text-sm font-semibold text-default mb-2">Server Name</label>
-            <input type="text" [(ngModel)]="mcpName" placeholder="e.g., GitHub Tools" class="input-field" />
+            <span class="mono-tag"><span class="mono-dot" style="--dot-color: var(--sig-green);"></span>Tool Sandbox</span>
+            <h2 class="wb-panel__title">{{ isEditing ? 'Update Custom Tool' : 'Create Custom Tool' }}</h2>
+            <p class="wb-panel__desc">Statically analyzed for forbidden imports and executed with restricted builtins.</p>
+          </div>
+          <span class="sandbox-badge" [class.sandbox-badge--fail]="!sandboxPassed" [attr.data-risk]="sandboxPassed ? 'safe' : null">
+            {{ sandboxPassed ? 'Verified' : 'Test Required' }}
+          </span>
+        </div>
+
+        <div class="sandbox-info">
+          <div class="mono-tag" style="--dot-color: var(--sig-lime);"><span class="mono-dot"></span>Security Boundary</div>
+          <p class="text-xs muted mt-1.5 leading-relaxed">
+            Must define <code>run(input_string: str) -> str</code>. Blocked: <code>os</code>, <code>sys</code>, network, file I/O, <code>eval</code>/<code>exec</code>, and dunder access.
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="field-lbl">Tool Name</label>
+            <input type="text" [(ngModel)]="toolName" (ngModelChange)="onCodeChange()" placeholder="e.g., summarize_text" class="input-field" />
           </div>
           <div>
-            <label class="block text-sm font-semibold text-default mb-2">Endpoint URL</label>
-            <input type="url" [(ngModel)]="mcpEndpointUrl" placeholder="https://example.com/mcp" class="input-field font-mono text-sm" />
+            <label class="field-lbl">Execution Runtime</label>
+            <select [(ngModel)]="toolRuntime" class="select-field">
+              <option value="cpu_sandbox">CPU Sandbox (subprocess)</option>
+              <option value="gpu_worker">GPU Queue Worker (concurrency=1)</option>
+            </select>
           </div>
         </div>
 
         <div>
-          <label class="block text-sm font-semibold text-default mb-2">Authorization Header (optional, encrypted)</label>
-          <input type="password" [(ngModel)]="mcpAuthHeader" placeholder="Bearer ..." class="input-field font-mono text-sm" />
+          <label class="field-lbl">Description</label>
+          <input type="text" [(ngModel)]="toolDescription" (ngModelChange)="onCodeChange()" placeholder="What does this tool do?" class="input-field" />
         </div>
 
-        <label class="flex items-center gap-2 text-sm text-default">
-          <input type="checkbox" [(ngModel)]="mcpRequiresApproval" />
-          <span>Require human approval before executing tools from this server</span>
-        </label>
+        <div>
+          <label class="field-lbl">Python Code</label>
+          <textarea [(ngModel)]="toolCode" (ngModelChange)="onCodeChange()" rows="12" class="textarea-field"></textarea>
+        </div>
+
+        <div>
+          <label class="field-lbl">Sandbox Test Input</label>
+          <input type="text" [(ngModel)]="sandboxTestInput" class="input-field font-mono text-sm" placeholder="Sample input for sandbox test" />
+        </div>
 
         <button type="button"
-                (click)="addMcpServer()"
-                [disabled]="!mcpName.trim() || !mcpEndpointUrl.trim() || isSavingMcp"
-                class="py-2 px-4 btn-accent font-semibold rounded-lg disabled:opacity-50">
-          {{ isSavingMcp ? 'Registering...' : 'Register MCP Server' }}
+                (click)="runSandboxTest()"
+                [disabled]="!toolCode.trim() || isSandboxTesting"
+                class="w-full py-2.5 px-4 btn-secondary disabled:opacity-50">
+          {{ isSandboxTesting ? 'Running sandbox test...' : 'Run Sandbox Security Test' }}
         </button>
-      </div>
 
-      <div *ngIf="mcpServers.length > 0" class="space-y-3 mt-6">
-        <div *ngFor="let server of mcpServers" class="info-tile flex items-start justify-between gap-4">
-          <div class="min-w-0">
-            <div class="flex flex-wrap items-center gap-2">
-              <div class="info-tile__value">{{ server.name }}</div>
-              <span class="sandbox-badge" [class.sandbox-badge--fail]="server.status === 'error'">{{ server.status }}</span>
-            </div>
-            <div class="info-tile__meta font-mono truncate">{{ server.endpoint_url || server.transport }}</div>
-            <div class="info-tile__meta mt-1">Discovered tools: {{ server.discovered_tools.length }}</div>
-            <div *ngIf="server.last_error" class="info-tile__meta text-danger mt-1">{{ server.last_error }}</div>
+        <div *ngIf="sandboxReport" class="sandbox-result"
+             [class.sandbox-result--pass]="sandboxReport.passed"
+             [class.sandbox-result--fail]="!sandboxReport.passed">
+          <div class="flex flex-wrap items-center gap-2 mb-2">
+            <span class="font-mono text-xs font-bold uppercase">{{ sandboxReport.passed ? 'Sandbox Passed' : 'Sandbox Failed' }}</span>
+            <span class="sandbox-badge" [attr.data-risk]="sandboxReport.risk_tier">{{ riskLabel(sandboxReport.risk_tier) }}</span>
+            <span *ngIf="sandboxReport.requires_approval" class="sandbox-badge sandbox-badge--approval">Requires Approval</span>
           </div>
-          <div class="flex gap-2 flex-shrink-0">
-            <button type="button"
-                    (click)="discoverMcp(server)"
-                    [disabled]="discoveringMcpId === server.id"
-                    class="px-3 py-1 btn-secondary rounded text-sm disabled:opacity-50">
-              {{ discoveringMcpId === server.id ? 'Scanning...' : 'Discover' }}
-            </button>
-            <button type="button"
-                    (click)="deleteMcp(server)"
-                    class="px-3 py-1 btn-danger rounded text-sm">
-              Delete
-            </button>
-          </div>
+          <ul *ngIf="sandboxReport.issues?.length" class="text-xs muted list-disc pl-5 space-y-1">
+            <li *ngFor="let issue of sandboxReport.issues">{{ issue }}</li>
+          </ul>
+          <ul *ngIf="sandboxReport.hints?.length" class="text-xs muted list-disc pl-5 space-y-1 mt-2">
+            <li *ngFor="let hint of sandboxReport.hints">{{ hint }}</li>
+          </ul>
+          <p *ngIf="sandboxReport.test_output" class="text-xs mt-2 font-mono"><strong>Output:</strong> {{ sandboxReport.test_output }}</p>
+          <p *ngIf="sandboxReport.test_error" class="text-xs mt-2 text-danger font-mono">{{ sandboxReport.test_error }}</p>
         </div>
+
+        <div class="flex gap-3 pt-1">
+          <button (click)="saveTool()"
+                  [disabled]="!toolName.trim() || !toolCode.trim() || isSaving || !sandboxPassed"
+                  class="flex-1 py-2.5 px-4 btn-accent disabled:opacity-40">
+            {{ isSaving ? 'Saving...' : (isEditing ? 'Update Tool' : 'Create Tool') }}
+          </button>
+          <button *ngIf="isEditing" (click)="resetForm()" class="btn-ghost py-2.5">Cancel</button>
+        </div>
+        <p *ngIf="!sandboxPassed" class="text-xs muted font-mono">Run and pass the sandbox test before saving.</p>
+      </section>
+
+      <!-- RIGHT: SAVED TOOLS REGISTRY + MCP SERVERS -->
+      <div class="space-y-6">
+        <section class="wb-panel">
+          <div class="wb-panel__head">
+            <div>
+              <span class="mono-tag"><span class="mono-dot" style="--dot-color: var(--sig-cyan);"></span>Organization Tools</span>
+              <h2 class="wb-panel__title">Registered Tools ({{ savedTools.length }})</h2>
+              <p class="wb-panel__desc">Tools bound to active agents are locked until detached.</p>
+            </div>
+          </div>
+
+          <div *ngIf="savedTools.length === 0" class="info-tile text-xs muted font-mono">
+            No custom tools saved yet. Pass the sandbox test on the left to register one.
+          </div>
+
+          <div *ngIf="savedTools.length > 0" class="space-y-3">
+            <div *ngFor="let tool of savedTools"
+                 class="info-tile flex items-start justify-between gap-4 flex-wrap"
+                 [class.info-tile--active]="isEditing && editingToolId === tool.id">
+              <div class="min-w-0 flex-1">
+                <div class="flex flex-wrap items-center gap-2">
+                  <div class="info-tile__value font-mono text-sm">{{ tool.name }}</div>
+                  <span class="sandbox-badge" [attr.data-risk]="tool.risk_tier">{{ riskLabel(tool.risk_tier) }}</span>
+                  <span class="sandbox-badge" [class.sandbox-badge--fail]="tool.sandbox_status !== 'passed'">
+                    {{ tool.sandbox_status === 'passed' ? 'Verified' : 'Unverified' }}
+                  </span>
+                  <span class="sandbox-badge">{{ tool.runtime === 'gpu_worker' ? 'GPU queue' : 'CPU sandbox' }}</span>
+                </div>
+                <div class="info-tile__meta">{{ tool.description }}</div>
+                <div *ngIf="tool.requires_approval" class="info-tile__meta mt-1">Human approval required at runtime</div>
+                <div *ngIf="isToolBound(tool)" class="info-tile__meta mt-1 text-danger">
+                  Bound to: {{ boundAgentLabel(tool) }}
+                </div>
+              </div>
+              <div class="flex gap-2 flex-shrink-0">
+                <button (click)="editTool(tool)"
+                        [disabled]="isToolBound(tool)"
+                        class="px-3 py-1.5 btn-secondary disabled:opacity-40 disabled:cursor-not-allowed">
+                  Edit
+                </button>
+                <button (click)="deleteTool(tool)"
+                        [disabled]="isToolBound(tool)"
+                        class="px-3 py-1.5 btn-danger disabled:opacity-40 disabled:cursor-not-allowed">
+                  Delete
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="wb-panel space-y-4">
+          <div class="wb-panel__head">
+            <div>
+              <span class="mono-tag"><span class="mono-dot" style="--dot-color: var(--sig-indigo);"></span>Streamable HTTP</span>
+              <h2 class="wb-panel__title">MCP Tool Servers ({{ mcpServers.length }})</h2>
+              <p class="wb-panel__desc">Connect external Model Context Protocol servers and discover tools.</p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="field-lbl">Server Name</label>
+              <input type="text" [(ngModel)]="mcpName" placeholder="e.g., GitHub Tools" class="input-field" />
+            </div>
+            <div>
+              <label class="field-lbl">Endpoint URL</label>
+              <input type="url" [(ngModel)]="mcpEndpointUrl" placeholder="https://example.com/mcp" class="input-field font-mono text-sm" />
+            </div>
+          </div>
+
+          <div>
+            <label class="field-lbl">Authorization Header (optional, encrypted)</label>
+            <input type="password" [(ngModel)]="mcpAuthHeader" placeholder="Bearer ..." class="input-field font-mono text-sm" />
+          </div>
+
+          <label class="flex items-center gap-2 text-xs text-default font-mono cursor-pointer">
+            <input type="checkbox" [(ngModel)]="mcpRequiresApproval" class="accent-check" />
+            <span>Require human approval before executing tools from this server</span>
+          </label>
+
+          <button type="button"
+                  (click)="addMcpServer()"
+                  [disabled]="!mcpName.trim() || !mcpEndpointUrl.trim() || isSavingMcp"
+                  class="w-full py-2.5 px-4 btn-accent disabled:opacity-40">
+            {{ isSavingMcp ? 'Registering...' : 'Register MCP Server' }}
+          </button>
+
+          <div *ngIf="mcpServers.length > 0" class="space-y-3 pt-2 border-t border-theme">
+            <div *ngFor="let server of mcpServers" class="info-tile flex items-start justify-between gap-4 flex-wrap">
+              <div class="min-w-0 flex-1">
+                <div class="flex flex-wrap items-center gap-2">
+                  <div class="info-tile__value font-mono text-sm">{{ server.name }}</div>
+                  <span class="sandbox-badge" [class.sandbox-badge--fail]="server.status === 'error'">{{ server.status }}</span>
+                </div>
+                <div class="info-tile__meta font-mono truncate">{{ server.endpoint_url || server.transport }}</div>
+                <div class="info-tile__meta mt-1">Discovered tools: {{ server.discovered_tools.length }}</div>
+                <div *ngIf="server.last_error" class="info-tile__meta text-danger mt-1">{{ server.last_error }}</div>
+              </div>
+              <div class="flex gap-2 flex-shrink-0">
+                <button type="button"
+                        (click)="discoverMcp(server)"
+                        [disabled]="discoveringMcpId === server.id"
+                        class="px-3 py-1.5 btn-secondary disabled:opacity-50">
+                  {{ discoveringMcpId === server.id ? 'Scanning...' : 'Discover' }}
+                </button>
+                <button type="button"
+                        (click)="deleteMcp(server)"
+                        class="px-3 py-1.5 btn-danger">
+                  Delete
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
       </div>
     </div>
   </div>
