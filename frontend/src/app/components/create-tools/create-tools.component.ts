@@ -2,7 +2,7 @@ import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { ApiService, CustomTool, ToolSandboxReport } from '../../services/api.service';
+import { ApiService, CustomTool, McpServer, ToolSandboxReport } from '../../services/api.service';
 import { AuthService } from '../../services/auth.service';
 import { ToastService } from '../../services/toast.service';
 
@@ -26,6 +26,14 @@ export class CreateToolsComponent implements OnInit {
   editingToolId: string | null = null;
   savedTools: CustomTool[] = [];
 
+  mcpName = '';
+  mcpEndpointUrl = '';
+  mcpAuthHeader = '';
+  mcpRequiresApproval = true;
+  isSavingMcp = false;
+  discoveringMcpId: string | null = null;
+  mcpServers: McpServer[] = [];
+
   constructor(
     private api: ApiService,
     private auth: AuthService,
@@ -35,6 +43,74 @@ export class CreateToolsComponent implements OnInit {
 
   ngOnInit(): void {
     this.loadTools();
+    this.loadMcpServers();
+  }
+
+  loadMcpServers(): void {
+    const orgId = this.auth.getOrgId();
+    if (!orgId) return;
+    this.api.getMcpServers().subscribe({
+      next: (servers) => (this.mcpServers = servers || []),
+      error: (err) => console.error('Failed to load MCP servers', err)
+    });
+  }
+
+  addMcpServer(): void {
+    if (!this.mcpName.trim() || !this.mcpEndpointUrl.trim()) return;
+    this.isSavingMcp = true;
+    this.api.createMcpServer({
+      name: this.mcpName.trim(),
+      transport: 'http',
+      endpoint_url: this.mcpEndpointUrl.trim(),
+      auth_header: this.mcpAuthHeader.trim() || undefined,
+      requires_approval: this.mcpRequiresApproval
+    }).subscribe({
+      next: (server) => {
+        this.isSavingMcp = false;
+        this.mcpName = '';
+        this.mcpEndpointUrl = '';
+        this.mcpAuthHeader = '';
+        this.toast.push(`MCP server '${server.name}' registered`, 'success');
+        this.loadMcpServers();
+      },
+      error: (err) => {
+        this.isSavingMcp = false;
+        this.toast.push(err.error?.detail || 'Failed to register MCP server', 'error');
+      }
+    });
+  }
+
+  discoverMcp(server: McpServer): void {
+    this.discoveringMcpId = server.id;
+    this.api.discoverMcpServer(server.id).subscribe({
+      next: (updated) => {
+        this.discoveringMcpId = null;
+        this.toast.push(
+          updated.status === 'active'
+            ? `Discovered ${updated.discovered_tools.length} tool(s) from '${updated.name}'`
+            : `MCP error: ${updated.last_error || 'connection failed'}`,
+          updated.status === 'active' ? 'success' : 'error'
+        );
+        this.loadMcpServers();
+      },
+      error: (err) => {
+        this.discoveringMcpId = null;
+        this.toast.push(err.error?.detail || 'MCP discovery failed', 'error');
+      }
+    });
+  }
+
+  deleteMcp(server: McpServer): void {
+    if (!confirm(`Delete MCP server "${server.name}"?`)) return;
+    this.api.deleteMcpServer(server.id).subscribe({
+      next: () => {
+        this.toast.push('MCP server deleted', 'success');
+        this.loadMcpServers();
+      },
+      error: (err) => {
+        this.toast.push(err.error?.detail || 'Failed to delete MCP server', 'error');
+      }
+    });
   }
 
   loadTools(): void {
@@ -139,7 +215,13 @@ export class CreateToolsComponent implements OnInit {
     };
 
     if (this.isEditing && this.editingToolId) {
-      this.api.updateCustomTool(this.editingToolId, this.toolName, this.toolDescription, this.toolCode).subscribe({
+      this.api.updateCustomTool(
+        this.editingToolId,
+        this.toolName,
+        this.toolDescription,
+        this.toolCode,
+        this.sandboxTestInput
+      ).subscribe({
         next: (tool) => {
           this.toast.push(`Tool '${tool.name}' updated`, 'success');
           onDone();
@@ -150,7 +232,13 @@ export class CreateToolsComponent implements OnInit {
         }
       });
     } else {
-      this.api.createCustomTool(orgId, this.toolName, this.toolDescription, this.toolCode).subscribe({
+      this.api.createCustomTool(
+        orgId,
+        this.toolName,
+        this.toolDescription,
+        this.toolCode,
+        this.sandboxTestInput
+      ).subscribe({
         next: (tool) => {
           this.toast.push(`Tool '${tool.name}' created`, 'success');
           onDone();

@@ -1,4 +1,4 @@
-import { Component, HostListener, OnDestroy, OnInit } from '@angular/core';
+import { Component, HostListener, OnDestroy, OnInit, SecurityContext } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { NavigationEnd, Router } from '@angular/router';
@@ -9,7 +9,7 @@ import { AuthService } from '../../services/auth.service';
 import { BrandMarkComponent } from '../brand-mark/brand-mark.component';
 import { Subscription } from 'rxjs';
 import { v4 as uuidv4 } from 'uuid';
-import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
+import { DomSanitizer } from '@angular/platform-browser';
 
 interface ChatMessage {
   role: 'user' | 'agent' | 'system';
@@ -378,7 +378,7 @@ export class AgentWorkspaceComponent implements OnInit, OnDestroy {
     try {
       this.api.runAgent(this.orgId || undefined, this.selectedAgentId, this.sessionId, userText).subscribe({
         next: (res) => {
-          this.stream.connect(res.task_id);
+          this.stream.connect(res.task_id, res.ws_ticket);
         },
         error: (err) => {
           console.error(err);
@@ -414,6 +414,25 @@ export class AgentWorkspaceComponent implements OnInit, OnDestroy {
     });
   }
 
+  loadSavedChat(chat: any): void {
+    try {
+      const parsed = JSON.parse(chat.content);
+      if (Array.isArray(parsed)) {
+        this.chatHistory = parsed;
+      } else {
+        this.chatHistory = [{ role: 'system', content: String(chat.content) }];
+      }
+      if (chat.agent_id) {
+        this.selectedAgentId = chat.agent_id;
+      }
+      if (chat.session_id) {
+        this.sessionId = chat.session_id;
+      }
+    } catch {
+      this.chatHistory.push({ role: 'system', content: 'Could not parse saved chat content.' });
+    }
+  }
+
   editSavedChat(chat: any): void {
     const newTitle = prompt('Edit title', chat.title);
     if (newTitle === null) return;
@@ -433,8 +452,8 @@ export class AgentWorkspaceComponent implements OnInit, OnDestroy {
     });
   }
 
-  renderMessage(content: string, isStreaming?: boolean): SafeHtml {
-    if (!content) return '' as any;
+  renderMessage(content: string, _isStreaming?: boolean): string {
+    if (!content) return '';
     // Escape HTML once before inserting markup
     const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     let out = esc(content);
@@ -448,7 +467,7 @@ export class AgentWorkspaceComponent implements OnInit, OnDestroy {
     out = out.replace(/^## (.*)$/gm, '<h2>$1</h2>');
     out = out.replace(/^# (.*)$/gm, '<h1>$1</h1>');
     // unordered lists
-    out = out.replace(/(^|\n)- (.*?)(?=\n|$)/g, (m, p1, p2) => '\n<li>' + p2 + '</li>');
+    out = out.replace(/(^|\n)- (.*?)(?=\n|$)/g, (_m, _p1, p2) => '\n<li>' + p2 + '</li>');
     // wrap consecutive <li> into <ul>
     out = out.replace(/(?:<li>[\s\S]*?<\/li>\s*)+/g, (m) => '<ul>' + m + '</ul>');
     // bold **text**
@@ -456,7 +475,7 @@ export class AgentWorkspaceComponent implements OnInit, OnDestroy {
     // inline code
     out = out.replace(/`([^`]+)`/g, '<code>$1</code>');
 
-    return this.sanitizer.bypassSecurityTrustHtml(out);
+    return this.sanitizer.sanitize(SecurityContext.HTML, out) || '';
   }
 
   onFileSelected(event: any) {

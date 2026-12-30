@@ -50,6 +50,7 @@
                   <div class="text-xs muted">{{ c.created_at | date:'short' }}</div>
                 </div>
                 <div class="flex items-center gap-2">
+                  <button (click)="loadSavedChat(c)" class="text-xs link-accent">Load</button>
                   <button (click)="editSavedChat(c)" class="text-xs">Edit</button>
                   <button (click)="deleteSavedChat(c)" class="text-xs" style="color:var(--danger);">Delete</button>
                 </div>

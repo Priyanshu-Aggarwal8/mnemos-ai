@@ -8,6 +8,7 @@ export interface Organization {
   id: string;
   name?: string;
   org_id?: string;
+  invite_code?: string;
 }
 
 export interface CustomTool {
@@ -51,6 +52,7 @@ export interface Secret {
   id: string;
   provider: string;
   key_preview: string;
+  created_at?: string;
 }
 
 export interface AgentDefinition {
@@ -60,6 +62,29 @@ export interface AgentDefinition {
   system_prompt: string;
   model_name: string;
   tool_ids?: string[];
+  mcp_server_ids?: string[];
+  created_at?: string;
+}
+
+export interface McpToolSpec {
+  name: string;
+  description?: string;
+  inputSchema?: Record<string, any>;
+}
+
+export interface McpServer {
+  id: string;
+  name: string;
+  transport: string;
+  endpoint_url?: string | null;
+  command?: string | null;
+  args?: string[];
+  has_auth_header?: boolean;
+  status: string;
+  last_error?: string | null;
+  discovered_tools: McpToolSpec[];
+  requires_approval: boolean;
+  bound_agents?: BoundAgentSummary[];
   created_at?: string;
 }
 
@@ -95,8 +120,17 @@ export class ApiService {
     return this.http.post<Organization>(`${this.baseUrl}/organizations`, { name });
   }
 
-  joinOrganization(orgId: string): Observable<any> {
-    return this.http.post(`${this.baseUrl}/organizations/${orgId}/join`, {});
+  joinOrganization(orgId: string, inviteCode: string): Observable<any> {
+    return this.http.post(`${this.baseUrl}/organizations/${orgId}/join`, {
+      invite_code: inviteCode
+    });
+  }
+
+  rotateInviteCode(orgId: string): Observable<{ org_id: string; invite_code: string }> {
+    return this.http.post<{ org_id: string; invite_code: string }>(
+      `${this.baseUrl}/organizations/${orgId}/invite-code/rotate`,
+      {}
+    );
   }
 
   // Secret Management
@@ -131,19 +165,33 @@ export class ApiService {
     return this.http.get<CustomTool[]>(`${this.baseUrl}/tools`);
   }
 
-  createCustomTool(_orgId: string | undefined, name: string, description: string, pythonCode: string): Observable<CustomTool> {
+  createCustomTool(
+    _orgId: string | undefined,
+    name: string,
+    description: string,
+    pythonCode: string,
+    testInput: string = 'sandbox-test'
+  ): Observable<CustomTool> {
     return this.http.post<CustomTool>(`${this.baseUrl}/tools`, {
       name: name,
       description: description,
-      python_code: pythonCode
+      python_code: pythonCode,
+      test_input: testInput
     });
   }
 
-  updateCustomTool(toolId: string, name: string, description: string, pythonCode: string): Observable<CustomTool> {
+  updateCustomTool(
+    toolId: string,
+    name: string,
+    description: string,
+    pythonCode: string,
+    testInput: string = 'sandbox-test'
+  ): Observable<CustomTool> {
     return this.http.put<CustomTool>(`${this.baseUrl}/tools/${toolId}`, {
       name: name,
       description: description,
-      python_code: pythonCode
+      python_code: pythonCode,
+      test_input: testInput
     });
   }
 
@@ -198,14 +246,16 @@ export class ApiService {
     purpose: string,
     systemPrompt: string,
     modelName: string,
-    toolIds: string[] = []
+    toolIds: string[] = [],
+    mcpServerIds: string[] = []
   ): Observable<AgentDefinition> {
     return this.http.post<AgentDefinition>(`${this.baseUrl}/agents`, {
       name,
       purpose,
       system_prompt: systemPrompt,
       model_name: modelName,
-      tool_ids: toolIds
+      tool_ids: toolIds,
+      mcp_server_ids: mcpServerIds
     });
   }
 
@@ -215,15 +265,40 @@ export class ApiService {
     purpose: string,
     systemPrompt: string,
     modelName: string,
-    toolIds: string[] = []
+    toolIds: string[] = [],
+    mcpServerIds: string[] = []
   ): Observable<AgentDefinition> {
     return this.http.put<AgentDefinition>(`${this.baseUrl}/agents/${agentId}`, {
       name,
       purpose,
       system_prompt: systemPrompt,
       model_name: modelName,
-      tool_ids: toolIds
+      tool_ids: toolIds,
+      mcp_server_ids: mcpServerIds
     });
+  }
+
+  // MCP Servers
+  getMcpServers(): Observable<McpServer[]> {
+    return this.http.get<McpServer[]>(`${this.baseUrl}/mcp/servers`);
+  }
+
+  createMcpServer(payload: {
+    name: string;
+    transport: string;
+    endpoint_url?: string;
+    auth_header?: string;
+    requires_approval?: boolean;
+  }): Observable<McpServer> {
+    return this.http.post<McpServer>(`${this.baseUrl}/mcp/servers`, payload);
+  }
+
+  deleteMcpServer(serverId: string): Observable<any> {
+    return this.http.delete(`${this.baseUrl}/mcp/servers/${serverId}`);
+  }
+
+  discoverMcpServer(serverId: string): Observable<McpServer> {
+    return this.http.post<McpServer>(`${this.baseUrl}/mcp/servers/${serverId}/discover`, {});
   }
 
   deleteAgent(agentId: string): Observable<any> {

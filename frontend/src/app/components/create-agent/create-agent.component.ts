@@ -2,7 +2,7 @@ import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { ApiService, AgentDefinition, CustomTool } from '../../services/api.service';
+import { ApiService, AgentDefinition, CustomTool, McpServer } from '../../services/api.service';
 import { ToastService } from '../../services/toast.service';
 
 @Component({
@@ -18,11 +18,13 @@ export class CreateAgentComponent implements OnInit {
   systemPrompt = 'You are a helpful enterprise AI assistant. Use tools and documents when relevant.';
   modelName = 'gemini-2.5-flash';
   selectedToolIds: string[] = [];
+  selectedMcpServerIds: string[] = [];
   isSaving = false;
   isEditing = false;
   editingAgentId: string | null = null;
   savedAgents: AgentDefinition[] = [];
   availableTools: CustomTool[] = [];
+  availableMcpServers: McpServer[] = [];
 
   readonly modelOptions = [
     'gemini-2.5-flash',
@@ -36,6 +38,7 @@ export class CreateAgentComponent implements OnInit {
   ngOnInit(): void {
     this.loadAgents();
     this.loadTools();
+    this.loadMcpServers();
   }
 
   loadAgents(): void {
@@ -50,6 +53,25 @@ export class CreateAgentComponent implements OnInit {
       next: (tools) => (this.availableTools = tools || []),
       error: (err) => console.error('Failed to load tools', err)
     });
+  }
+
+  loadMcpServers(): void {
+    this.api.getMcpServers().subscribe({
+      next: (servers) => (this.availableMcpServers = servers || []),
+      error: (err) => console.error('Failed to load MCP servers', err)
+    });
+  }
+
+  isMcpSelected(serverId: string): boolean {
+    return this.selectedMcpServerIds.includes(serverId);
+  }
+
+  toggleMcpServer(serverId: string): void {
+    if (this.isMcpSelected(serverId)) {
+      this.selectedMcpServerIds = this.selectedMcpServerIds.filter((id) => id !== serverId);
+    } else {
+      this.selectedMcpServerIds = [...this.selectedMcpServerIds, serverId];
+    }
   }
 
   isToolSelected(toolId: string): boolean {
@@ -72,6 +94,7 @@ export class CreateAgentComponent implements OnInit {
     this.systemPrompt = 'You are a helpful enterprise AI assistant. Use tools and documents when relevant.';
     this.modelName = 'gemini-2.5-flash';
     this.selectedToolIds = [];
+    this.selectedMcpServerIds = [];
   }
 
   editAgent(agent: AgentDefinition): void {
@@ -82,6 +105,7 @@ export class CreateAgentComponent implements OnInit {
     this.systemPrompt = agent.system_prompt;
     this.modelName = agent.model_name;
     this.selectedToolIds = [...(agent.tool_ids || [])];
+    this.selectedMcpServerIds = [...(agent.mcp_server_ids || [])];
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
@@ -94,6 +118,7 @@ export class CreateAgentComponent implements OnInit {
       this.resetForm();
       this.loadAgents();
       this.loadTools();
+      this.loadMcpServers();
     };
 
     if (this.isEditing && this.editingAgentId) {
@@ -103,7 +128,8 @@ export class CreateAgentComponent implements OnInit {
         this.agentPurpose,
         this.systemPrompt,
         this.modelName,
-        this.selectedToolIds
+        this.selectedToolIds,
+        this.selectedMcpServerIds
       ).subscribe({
         next: (agent) => {
           this.toast.push(`Agent '${agent.name}' updated`, 'success');
@@ -120,7 +146,8 @@ export class CreateAgentComponent implements OnInit {
         this.agentPurpose,
         this.systemPrompt,
         this.modelName,
-        this.selectedToolIds
+        this.selectedToolIds,
+        this.selectedMcpServerIds
       ).subscribe({
         next: (agent) => {
           this.toast.push(`Agent '${agent.name}' created`, 'success');

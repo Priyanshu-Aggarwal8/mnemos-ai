@@ -38,8 +38,10 @@ export class SettingsComponent implements OnInit, OnDestroy {
   isCreatingOrg = false;
 
   joinOrgId = '';
+  joinInviteCode = '';
   isJoiningOrg = false;
   joinErrorMessage = '';
+  isRotatingInvite = false;
 
   selectedOrgId = '';
   provider = 'google';
@@ -99,6 +101,37 @@ export class SettingsComponent implements OnInit, OnDestroy {
 
   get selectedOrganizationName(): string {
     return this.organizations.find(o => o.id === this.selectedOrgId)?.name ?? 'Organization';
+  }
+
+  get selectedOrganizationInviteCode(): string {
+    return this.organizations.find(o => o.id === this.selectedOrgId)?.invite_code ?? '';
+  }
+
+  copyInviteCode() {
+    const code = this.selectedOrganizationInviteCode;
+    if (!code) return;
+    navigator.clipboard.writeText(code).then(() => {
+      this.toast.push('Invite code copied', 'success');
+    }).catch(() => {
+      this.toast.push('Could not copy invite code', 'error');
+    });
+  }
+
+  rotateInviteCode() {
+    if (!this.selectedOrgId || this.isRotatingInvite) return;
+    this.isRotatingInvite = true;
+    this.api.rotateInviteCode(this.selectedOrgId).subscribe({
+      next: (res) => {
+        this.isRotatingInvite = false;
+        const org = this.organizations.find(o => o.id === this.selectedOrgId);
+        if (org) org.invite_code = res.invite_code;
+        this.toast.push('Invite code rotated', 'success');
+      },
+      error: () => {
+        this.isRotatingInvite = false;
+        this.toast.push('Could not rotate invite code', 'error');
+      }
+    });
   }
 
   setTheme(mode: ThemeMode) {
@@ -191,16 +224,17 @@ export class SettingsComponent implements OnInit, OnDestroy {
   }
 
   joinOrganization() {
-    if (!this.joinOrgId.trim()) {
+    if (!this.joinOrgId.trim() || !this.joinInviteCode.trim()) {
       return;
     }
     this.isJoiningOrg = true;
     this.joinErrorMessage = '';
 
-    this.api.joinOrganization(this.joinOrgId).subscribe({
+    this.api.joinOrganization(this.joinOrgId.trim(), this.joinInviteCode.trim()).subscribe({
       next: () => {
-        const orgId = this.joinOrgId;
+        const orgId = this.joinOrgId.trim();
         this.joinOrgId = '';
+        this.joinInviteCode = '';
         this.isJoiningOrg = false;
         this.selectedOrgId = orgId;
         this.auth.setOrgId(orgId);
@@ -214,7 +248,7 @@ export class SettingsComponent implements OnInit, OnDestroy {
       error: (err) => {
         console.error(err);
         this.isJoiningOrg = false;
-        this.joinErrorMessage = 'Failed to join organization. Please check the ID.';
+        this.joinErrorMessage = err.error?.detail || 'Failed to join organization. Check the ID and invite code.';
       }
     });
   }

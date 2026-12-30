@@ -63,6 +63,30 @@
         </p>
       </div>
 
+      <div>
+        <label class="block text-sm font-semibold text-default mb-2">Bound MCP Servers</label>
+        <p class="text-xs muted mb-3">Attach external MCP tool servers registered in your organization.</p>
+
+        <div *ngIf="availableMcpServers.length === 0" class="info-tile text-sm muted">
+          No MCP servers registered yet. <a routerLink="/tools/create" class="link-accent">Register an MCP server</a>.
+        </div>
+
+        <div *ngIf="availableMcpServers.length > 0" class="tool-picker space-y-2">
+          <label *ngFor="let server of availableMcpServers"
+                 class="tool-picker__item"
+                 [class.tool-picker__item--selected]="isMcpSelected(server.id)">
+            <input type="checkbox"
+                   [checked]="isMcpSelected(server.id)"
+                   (change)="toggleMcpServer(server.id)"
+                   class="tool-picker__checkbox" />
+            <div class="min-w-0">
+              <div class="text-sm font-medium text-default">{{ server.name }}</div>
+              <div class="text-xs muted truncate">{{ server.endpoint_url || server.transport }} ({{ server.discovered_tools.length }} tool(s), {{ server.status }})</div>
+            </div>
+          </label>
+        </div>
+      </div>
+
       <div class="flex gap-3">
         <button (click)="saveAgent()"
                 [disabled]="!agentName.trim() || !agentPurpose.trim() || !systemPrompt.trim() || isSaving"

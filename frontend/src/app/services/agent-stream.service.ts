@@ -9,14 +9,15 @@ export class AgentStreamService {
   public messages$ = new Subject<any>();
   private ws: WebSocket | null = null;
 
-  connect(taskId: string): void {
+  connect(taskId: string, ticket?: string): void {
     this.disconnect();
 
     const wsUrl = environment.apiUrl
       .replace('https://', 'wss://')
       .replace('http://', 'ws://');
 
-    const socket = new WebSocket(`${wsUrl}/agents/ws/${taskId}`);
+    const query = ticket ? `?ticket=${encodeURIComponent(ticket)}` : '';
+    const socket = new WebSocket(`${wsUrl}/agents/ws/${taskId}${query}`);
     this.ws = socket;
 
     socket.onopen = () => {

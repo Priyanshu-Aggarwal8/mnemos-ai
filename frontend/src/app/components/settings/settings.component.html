@@ -42,12 +42,13 @@
                 <h4 class="text-lg font-semibold text-default">Join Existing</h4>
               </div>
               <p class="text-sm muted mb-6">Join an existing organization using the workspace ID shared by your team administrator.</p>
-              <input type="text" [(ngModel)]="joinOrgId" placeholder="e.g., 550e8400-e29b..." class="input-field font-mono text-sm" />
+              <input type="text" [(ngModel)]="joinOrgId" placeholder="Workspace ID (UUID)" class="input-field font-mono text-sm" />
+              <input type="text" [(ngModel)]="joinInviteCode" placeholder="Invite code" class="input-field font-mono text-sm mt-3" />
               <div *ngIf="joinErrorMessage" class="alert-danger text-sm mb-3 p-3 rounded-lg mt-3">
                 {{ joinErrorMessage }}
               </div>
               <button (click)="joinOrganization()"
-                      [disabled]="!joinOrgId.trim() || isJoiningOrg"
+                      [disabled]="!joinOrgId.trim() || !joinInviteCode.trim() || isJoiningOrg"
                       class="w-full py-3 px-4 btn-accent font-semibold rounded-lg disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-lg mt-4">
                 {{ isJoiningOrg ? 'Joining...' : 'Join Organization' }}
               </button>
@@ -140,6 +141,15 @@
               <div class="info-tile__label">Organization ID</div>
               <div class="info-tile__value font-mono text-sm break-all">{{ selectedOrgId }}</div>
               <button type="button" (click)="copyOrgId()" class="px-3 py-1 btn-accent rounded text-sm mt-3">Copy ID</button>
+            </div>
+
+            <div class="info-tile">
+              <div class="info-tile__label">Invite code</div>
+              <div class="info-tile__value font-mono text-sm break-all">{{ selectedOrganizationInviteCode || '—' }}</div>
+              <div class="flex items-center gap-2 mt-3">
+                <button type="button" (click)="copyInviteCode()" [disabled]="!selectedOrganizationInviteCode" class="px-3 py-1 btn-accent rounded text-sm disabled:opacity-50">Copy Invite Code</button>
+                <button type="button" (click)="rotateInviteCode()" [disabled]="isRotatingInvite" class="px-3 py-1 btn-secondary rounded text-sm disabled:opacity-50">{{ isRotatingInvite ? 'Rotating...' : 'Rotate' }}</button>
+              </div>
             </div>
 
             <div *ngIf="organizations.length > 1">
