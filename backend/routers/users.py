@@ -37,6 +37,19 @@ async def sync_user_account(
             "org_id": str(user.org_id) if user.org_id else None
         }
 
+    # Re-link existing account when a verified Firebase identity matches the stored email
+    if email and decoded_token.get("email_verified"):
+        email_stmt = select(models.User).where(models.User.email == email)
+        email_user = (await db.execute(email_stmt)).scalars().first()
+        if email_user:
+            email_user.uid = uid
+            await db.commit()
+            logger.info("Re-linked verified user email=%s to new Firebase uid", email)
+            return {
+                "message": "User synchronized",
+                "org_id": str(email_user.org_id) if email_user.org_id else None
+            }
+
     try:
         new_user = models.User(
             uid=uid,
