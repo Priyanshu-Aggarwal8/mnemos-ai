@@ -45,3 +45,4 @@ backend/firebase-adminsdk.json
 firebase-adminsdk.json
 
 /src/environments
+/.firebase/
