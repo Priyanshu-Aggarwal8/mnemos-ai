@@ -2,7 +2,7 @@ import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { ApiService, CustomTool, McpServer, ToolSandboxReport } from '../../services/api.service';
+import { ApiService, AgentHook, AgentSkill, CustomTool, McpServer, ToolSandboxReport } from '../../services/api.service';
 import { AuthService } from '../../services/auth.service';
 import { ToastService } from '../../services/toast.service';
 
@@ -14,6 +14,22 @@ import { ToastService } from '../../services/toast.service';
   styleUrl: './create-tools.component.scss'
 })
 export class CreateToolsComponent implements OnInit {
+  studioTab: 'sandbox' | 'skills' | 'hooks' = 'sandbox';
+
+  // Progressive Skills
+  skills: AgentSkill[] = [];
+  skillName = '';
+  skillDescription = '';
+  skillTriggers = '';
+  skillInstructions = '';
+
+  // Lifecycle Hooks
+  hooks: AgentHook[] = [];
+  hookName = '';
+  hookEvent = 'before_model';
+  hookType = 'redact_pii';
+  hookKeywords = '';
+
   toolName = '';
   toolDescription = '';
   toolCode = 'def run(input_string: str) -> str:\n    """Your custom logic here"""\n    return f"Processed: {input_string}"';
@@ -45,6 +61,84 @@ export class CreateToolsComponent implements OnInit {
   ngOnInit(): void {
     this.loadTools();
     this.loadMcpServers();
+    this.loadSkills();
+    this.loadHooks();
+  }
+
+  loadSkills(): void {
+    this.api.getSkills().subscribe({
+      next: (list) => (this.skills = list || [])
+    });
+  }
+
+  addSkill(): void {
+    if (!this.skillName.trim() || !this.skillInstructions.trim()) return;
+    this.api.createSkill({
+      name: this.skillName.trim(),
+      description: this.skillDescription.trim(),
+      trigger_keywords: this.skillTriggers.trim(),
+      instructions_md: this.skillInstructions.trim(),
+      enabled: true
+    }).subscribe({
+      next: () => {
+        this.skillName = '';
+        this.skillDescription = '';
+        this.skillTriggers = '';
+        this.skillInstructions = '';
+        this.toast.push('Skill created', 'success');
+        this.loadSkills();
+      },
+      error: () => this.toast.push('Could not create skill', 'error')
+    });
+  }
+
+  removeSkill(id: string): void {
+    this.api.deleteSkill(id).subscribe({
+      next: () => {
+        this.toast.push('Skill deleted', 'success');
+        this.loadSkills();
+      }
+    });
+  }
+
+  loadHooks(): void {
+    this.api.getHooks().subscribe({
+      next: (list) => (this.hooks = list || [])
+    });
+  }
+
+  addHook(): void {
+    if (!this.hookName.trim()) return;
+    const cfg = this.hookType === 'block_keywords'
+      ? { keywords: this.hookKeywords.split(',').map((k) => k.trim()).filter(Boolean) }
+      : this.hookType === 'output_guardrail'
+        ? { max_chars: 4000 }
+        : {};
+    this.api.createHook({
+      name: this.hookName.trim(),
+      event: this.hookEvent,
+      hook_type: this.hookType,
+      config_json: JSON.stringify(cfg),
+      priority: 100,
+      enabled: true
+    }).subscribe({
+      next: () => {
+        this.hookName = '';
+        this.hookKeywords = '';
+        this.toast.push('Hook created', 'success');
+        this.loadHooks();
+      },
+      error: () => this.toast.push('Could not create hook', 'error')
+    });
+  }
+
+  removeHook(id: string): void {
+    this.api.deleteHook(id).subscribe({
+      next: () => {
+        this.toast.push('Hook deleted', 'success');
+        this.loadHooks();
+      }
+    });
   }
 
   loadMcpServers(): void {

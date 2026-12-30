@@ -97,6 +97,8 @@ class AgentDefinitionCreate(BaseModel):
     provider: str = "embedroute"
     model_name: str = "Qwen2.5-0.5B-Instruct"
     base_url: Optional[str] = None
+    graph_json: Optional[str] = None
+    harness_config_json: Optional[str] = "{}"
     tool_ids: List[UUID] = []
     mcp_server_ids: List[UUID] = []
 
@@ -108,6 +110,8 @@ class AgentDefinitionResponse(BaseModel):
     provider: str = "embedroute"
     model_name: str
     base_url: Optional[str] = None
+    graph_json: Optional[str] = None
+    harness_config_json: Optional[str] = "{}"
     tool_ids: List[UUID] = []
     mcp_server_ids: List[UUID] = []
     created_at: datetime

@@ -2,9 +2,9 @@
   <div class="page-container">
     <header class="page-header">
       <div class="page-header__copy">
-        <span class="mono-tag"><span class="mono-dot"></span>Sandbox Studio</span>
-        <h1 class="page-title">Custom Python Tools</h1>
-        <p class="page-subtitle">Build isolated Python tools validated by AST + subprocess checks before agents can invoke them.</p>
+        <span class="mono-tag"><span class="mono-dot"></span>Capabilities Studio</span>
+        <h1 class="page-title">Tools, Skills &amp; Hooks</h1>
+        <p class="page-subtitle">Build AST-sandboxed Python tools, progressive markdown skill packs, and deterministic lifecycle hooks for your harness.</p>
       </div>
       <div class="flex items-center gap-2 flex-shrink-0">
         <a routerLink="/mcp" class="btn-secondary py-2 px-3">MCP Registry</a>
@@ -12,7 +12,13 @@
       </div>
     </header>
 
-    <div class="wb-grid-2">
+    <div class="flex items-center gap-1 p-1 rounded-md mb-5 w-fit" style="background: var(--ground-deep); border: 1px solid var(--card-contrast);" role="tablist">
+      <button type="button" (click)="studioTab = 'sandbox'" [class.bg-panel]="studioTab === 'sandbox'" class="px-3.5 py-1.5 rounded text-xs font-semibold" [style.color]="studioTab === 'sandbox' ? 'var(--text-primary)' : 'var(--text-muted)'">Python Sandbox ({{ savedTools.length }})</button>
+      <button type="button" (click)="studioTab = 'skills'" [class.bg-panel]="studioTab === 'skills'" class="px-3.5 py-1.5 rounded text-xs font-semibold" [style.color]="studioTab === 'skills' ? 'var(--text-primary)' : 'var(--text-muted)'">Skills ({{ skills.length }})</button>
+      <button type="button" (click)="studioTab = 'hooks'" [class.bg-panel]="studioTab === 'hooks'" class="px-3.5 py-1.5 rounded text-xs font-semibold" [style.color]="studioTab === 'hooks' ? 'var(--text-primary)' : 'var(--text-muted)'">Hooks ({{ hooks.length }})</button>
+    </div>
+
+    <div *ngIf="studioTab === 'sandbox'" class="wb-grid-2">
       <!-- LEFT: PYTHON SANDBOX BUILDER -->
       <section class="wb-panel space-y-5" [class.wb-panel--editing]="isEditing">
         <div *ngIf="isEditing" class="edit-banner">
@@ -175,6 +181,101 @@
           </div>
         </section>
       </div>
+    </div>
+
+    <!-- SKILLS TAB -->
+    <div *ngIf="studioTab === 'skills'" class="wb-grid-2">
+      <section class="wb-panel space-y-4">
+        <div class="wb-panel__head">
+          <div>
+            <span class="mono-tag"><span class="mono-dot" style="--dot-color: var(--success);"></span>Progressive Context</span>
+            <h2 class="wb-panel__title">Create Skill Pack</h2>
+            <p class="wb-panel__desc">Skills inject focused markdown instructions only when prompt keywords match — ideal for small local GPUs.</p>
+          </div>
+        </div>
+        <div>
+          <label class="field-lbl">Skill Name</label>
+          <input type="text" [(ngModel)]="skillName" placeholder="e.g., SQL Analyst…" class="input-field" />
+        </div>
+        <div>
+          <label class="field-lbl">Trigger Keywords (comma-separated, blank = always on)</label>
+          <input type="text" [(ngModel)]="skillTriggers" placeholder="sql, postgres, query, index" class="input-field font-mono text-sm" />
+        </div>
+        <div>
+          <label class="field-lbl">Description</label>
+          <input type="text" [(ngModel)]="skillDescription" placeholder="Short summary of when this skill applies" class="input-field" />
+        </div>
+        <div>
+          <label class="field-lbl">Instructions (Markdown)</label>
+          <textarea [(ngModel)]="skillInstructions" rows="6" placeholder="Always write parameterized SQL and include index hints…" class="textarea-field"></textarea>
+        </div>
+        <button type="button" (click)="addSkill()" [disabled]="!skillName.trim() || !skillInstructions.trim()" class="btn-accent w-full py-2.5">Save Skill</button>
+      </section>
+
+      <section class="wb-panel wb-sticky space-y-3">
+        <h2 class="wb-panel__title">Active Skills ({{ skills.length }})</h2>
+        <div *ngIf="skills.length === 0" class="info-tile text-xs muted font-mono">No skills defined yet.</div>
+        <div *ngFor="let sk of skills" class="info-tile space-y-1.5">
+          <div class="flex items-start justify-between gap-2">
+            <strong class="text-sm">{{ sk.name }}</strong>
+            <button type="button" (click)="removeSkill(sk.id)" class="btn-danger py-1 px-2.5 text-xs">Delete</button>
+          </div>
+          <div class="text-xs font-mono muted">Triggers: {{ sk.trigger_keywords || 'always on' }}</div>
+          <div class="text-xs text-default whitespace-pre-wrap">{{ sk.instructions_md }}</div>
+        </div>
+      </section>
+    </div>
+
+    <!-- HOOKS TAB -->
+    <div *ngIf="studioTab === 'hooks'" class="wb-grid-2">
+      <section class="wb-panel space-y-4">
+        <div class="wb-panel__head">
+          <div>
+            <span class="mono-tag"><span class="mono-dot" style="--dot-color: var(--warning);"></span>Deterministic Middleware</span>
+            <h2 class="wb-panel__title">Create Lifecycle Hook</h2>
+            <p class="wb-panel__desc">Intercept prompts and outputs automatically inside the harness and record every action in the audit chain.</p>
+          </div>
+        </div>
+        <div>
+          <label class="field-lbl">Hook Name</label>
+          <input type="text" [(ngModel)]="hookName" placeholder="e.g., Redact Secrets & Emails…" class="input-field" />
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="field-lbl">Lifecycle Event</label>
+            <select [(ngModel)]="hookEvent" class="select-field text-sm">
+              <option value="before_agent">before_agent</option>
+              <option value="before_model">before_model</option>
+              <option value="after_model">after_model</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-lbl">Hook Action</label>
+            <select [(ngModel)]="hookType" class="select-field text-sm">
+              <option value="redact_pii">redact_pii (emails, API keys, SSNs)</option>
+              <option value="block_keywords">block_keywords (halt prompt/run)</option>
+              <option value="output_guardrail">output_guardrail (truncate at 4k chars)</option>
+            </select>
+          </div>
+        </div>
+        <div *ngIf="hookType === 'block_keywords'">
+          <label class="field-lbl">Blocked Keywords (comma-separated)</label>
+          <input type="text" [(ngModel)]="hookKeywords" placeholder="drop table, rm -rf, bypass" class="input-field font-mono text-sm" />
+        </div>
+        <button type="button" (click)="addHook()" [disabled]="!hookName.trim()" class="btn-accent w-full py-2.5">Save Hook</button>
+      </section>
+
+      <section class="wb-panel wb-sticky space-y-3">
+        <h2 class="wb-panel__title">Active Hooks ({{ hooks.length }})</h2>
+        <div *ngIf="hooks.length === 0" class="info-tile text-xs muted font-mono">No hooks configured yet.</div>
+        <div *ngFor="let hk of hooks" class="info-tile flex items-start justify-between gap-2">
+          <div class="min-w-0">
+            <strong class="text-sm">{{ hk.name }}</strong>
+            <div class="text-xs font-mono muted mt-0.5">{{ hk.event }} → {{ hk.hook_type }}</div>
+          </div>
+          <button type="button" (click)="removeHook(hk.id)" class="btn-danger py-1 px-2.5 text-xs flex-shrink-0">Delete</button>
+        </div>
+      </section>
     </div>
   </div>
 </div>

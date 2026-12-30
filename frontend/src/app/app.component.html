@@ -27,8 +27,8 @@
         <a routerLink="/agents/create" routerLinkActive="is-active" class="app-header__nav app-header__nav--md">
           <span class="app-header__nav-label">Agents</span>
         </a>
-        <a routerLink="/documents" routerLinkActive="is-active" class="app-header__nav app-header__nav--md">
-          <span class="app-header__nav-label">Docs</span>
+        <a routerLink="/runs" routerLinkActive="is-active" class="app-header__nav app-header__nav--md">
+          <span class="app-header__nav-label">Runs</span>
         </a>
         <a routerLink="/settings" routerLinkActive="is-active" class="app-header__nav app-header__nav--sm">
           <span class="app-header__nav-label">Settings</span>
@@ -92,9 +92,9 @@
     <div *ngIf="mobileMenuOpen" class="app-header__mobile">
       <a routerLink="/workspace" (click)="mobileMenuOpen = false" routerLinkActive="is-active">Workspace</a>
       <a routerLink="/mcp" (click)="mobileMenuOpen = false" routerLinkActive="is-active">MCP Registry</a>
-      <a routerLink="/tools/create" (click)="mobileMenuOpen = false" routerLinkActive="is-active">Tools</a>
-      <a routerLink="/agents/create" (click)="mobileMenuOpen = false" routerLinkActive="is-active">Agents</a>
-      <a routerLink="/documents" (click)="mobileMenuOpen = false" routerLinkActive="is-active">Documents</a>
+      <a routerLink="/tools/create" (click)="mobileMenuOpen = false" routerLinkActive="is-active">Tools &amp; Skills</a>
+      <a routerLink="/agents/create" (click)="mobileMenuOpen = false" routerLinkActive="is-active">Agent Builder</a>
+      <a routerLink="/runs" (click)="mobileMenuOpen = false" routerLinkActive="is-active">Runs &amp; Audit</a>
       <a routerLink="/settings" (click)="mobileMenuOpen = false" routerLinkActive="is-active">Settings</a>
     </div>
   </header>

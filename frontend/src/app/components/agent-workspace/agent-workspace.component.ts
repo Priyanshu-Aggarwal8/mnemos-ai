@@ -2,9 +2,9 @@ import { Component, ElementRef, HostListener, OnDestroy, OnInit, SecurityContext
 import { animate, stagger } from 'animejs';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { NavigationEnd, Router } from '@angular/router';
+import { NavigationEnd, Router, RouterLink } from '@angular/router';
 import { filter } from 'rxjs/operators';
-import { ApiService, AgentDefinition, CustomTool, ToolApprovalRequest } from '../../services/api.service';
+import { ApiService, AgentDefinition, ChatSessionSummary, CustomTool, ToolApprovalRequest } from '../../services/api.service';
 import { AgentStreamService } from '../../services/agent-stream.service';
 import { AuthService } from '../../services/auth.service';
 import { BrandMarkComponent } from '../brand-mark/brand-mark.component';
@@ -23,6 +23,7 @@ interface ChatMessage {
   content: string;
   isStreaming?: boolean;
   citations?: ChatCitation[];
+  runId?: string;
 }
 
 interface WorkspaceLayout {
@@ -51,7 +52,7 @@ const RIGHT_DEFAULT = 256;
 @Component({
   selector: 'app-agent-workspace',
   standalone: true,
-  imports: [CommonModule, FormsModule, BrandMarkComponent],
+  imports: [CommonModule, FormsModule, BrandMarkComponent, RouterLink],
   templateUrl: './agent-workspace.component.html',
   styleUrl: './agent-workspace.component.scss'
 })
@@ -65,6 +66,8 @@ export class AgentWorkspaceComponent implements OnInit, OnDestroy {
   customTools: CustomTool[] = [];
   agents: AgentDefinition[] = [];
   savedChats: any[] = [];
+  sessions: ChatSessionSummary[] = [];
+  currentRunId: string | null = null;
 
   documentsPanelOpen = true;
   savedChatsPanelOpen = true;
@@ -338,12 +341,41 @@ export class AgentWorkspaceComponent implements OnInit, OnDestroy {
 
   loadSavedChats(): void {
     if (!this.orgId) return;
+    this.api.getSessions().subscribe({
+      next: (list) => (this.sessions = list || []),
+      error: () => (this.sessions = [])
+    });
     this.api.getSavedChats(this.orgId).subscribe({
       next: (list) => {
         this.savedChats = list || [];
       },
       error: () => {
         this.savedChats = [];
+      }
+    });
+  }
+
+  openSession(session: ChatSessionSummary): void {
+    this.sessionId = session.id;
+    this.api.getSession(session.id).subscribe({
+      next: (res) => {
+        if (res.agent_id) this.selectedAgentId = res.agent_id;
+        this.chatHistory = (res.messages || []).map((m) => ({
+          role: m.role === 'user' ? 'user' : (m.role === 'agent' ? 'agent' : 'system'),
+          content: m.content,
+          citations: m.citations || [],
+          runId: m.run_id || undefined
+        }));
+        this.scrollToBottom();
+      }
+    });
+  }
+
+  removeSession(session: ChatSessionSummary): void {
+    this.api.deleteSession(session.id).subscribe({
+      next: () => {
+        this.sessions = this.sessions.filter((s) => s.id !== session.id);
+        if (this.sessionId === session.id) this.newSession();
       }
     });
   }
@@ -727,10 +759,19 @@ export class AgentWorkspaceComponent implements OnInit, OnDestroy {
   private handleStreamUpdate(data: any) {
     if (data.status === 'started') {
       this.lastExecutionStatus = 'running';
+      if (data.run_id) this.currentRunId = data.run_id;
       this.setTraceStep('llm', 'active');
-      this.updateLatestAgentMessage('Agent initialized. Thinking...');
+      this.updateLatestAgentMessage('Agent initialized. Thinking…');
     } else if (data.status === 'processing') {
       this.lastExecutionStatus = 'running';
+      if (data.step === 'span' && data.span) {
+        const st = data.span.span_type;
+        if (st === 'route') this.setTraceStep('route', 'active');
+        else if (st === 'rag_retrieve') this.setTraceStep('rag', 'active');
+        else if (st === 'llm_call') this.setTraceStep('llm', 'active');
+        else if (st === 'tool_call') this.setTraceStep('tool', 'active');
+        return;
+      }
       if (data.step === 'route') {
         this.setTraceStep('route', 'active');
       } else if (data.step === 'citations' && Array.isArray(data.citations)) {
@@ -765,9 +806,16 @@ export class AgentWorkspaceComponent implements OnInit, OnDestroy {
       this.pendingApproval = null;
       this.lastExecutionStatus = 'done';
       this.setTraceStep('done', 'complete');
+      const lastMsg = this.chatHistory[this.chatHistory.length - 1];
+      if (lastMsg && lastMsg.role === 'agent') {
+        if (data.run_id) lastMsg.runId = data.run_id;
+        else if (this.currentRunId) lastMsg.runId = this.currentRunId;
+        if (Array.isArray(data.citations) && data.citations.length) lastMsg.citations = data.citations;
+      }
       this.updateLatestAgentMessage(data.result, false);
       this.isExecuting = false;
       this.stream.disconnect();
+      this.loadSavedChats();
     } else if (data.status === 'failed' || data.status === 'error') {
       this.pendingApproval = null;
       this.lastExecutionStatus = 'error';

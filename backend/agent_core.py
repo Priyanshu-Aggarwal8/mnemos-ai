@@ -1,8 +1,11 @@
 import json
 import logging
 import re
+import time
+import uuid
 import redis
 import psycopg
+from datetime import datetime, timezone
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -13,6 +16,15 @@ from langchain_core.tools import tool, StructuredTool
 from auth_utils import decrypt_api_key
 from config import settings
 from embedding_client import embed_query, rerank_documents, route_prompt
+from harness import (
+    AuditChainRecorder,
+    HookContext,
+    LoopGuard,
+    LoopGuardTripped,
+    format_skills_block,
+    match_skills,
+    run_hook_pipeline,
+)
 from llm_provider import DEFAULT_MODEL, DEFAULT_PROVIDER, build_chat_model
 from mcp_client import McpClientError, build_mcp_client
 from tool_sandbox import execute_tool_safely
@@ -94,6 +106,136 @@ def _requires_approval_flag(value: object) -> bool:
     return str(value or "").lower() in {"true", "1", "yes"}
 
 
+def _load_harness_state(org_id: str, agent_id: str | None) -> tuple[dict, list[dict], list[dict]]:
+    harness_cfg: dict = {}
+    skills: list[dict] = []
+    hooks: list[dict] = []
+    try:
+        with psycopg.connect(sync_db_url) as conn:
+            with conn.cursor() as cur:
+                if agent_id:
+                    cur.execute(
+                        "SELECT harness_config_json FROM agent_definitions WHERE id = %s AND org_id = %s",
+                        (agent_id, org_id),
+                    )
+                    row = cur.fetchone()
+                    if row and row[0]:
+                        harness_cfg = json.loads(row[0]) if isinstance(row[0], str) else row[0]
+
+                cur.execute(
+                    "SELECT name, description, trigger_keywords, instructions_md, enabled "
+                    "FROM agent_skills WHERE org_id = %s AND enabled = TRUE",
+                    (org_id,),
+                )
+                skills = [
+                    {
+                        "name": r[0],
+                        "description": r[1],
+                        "trigger_keywords": r[2],
+                        "instructions_md": r[3],
+                        "enabled": bool(r[4]),
+                    }
+                    for r in cur.fetchall()
+                ]
+
+                cur.execute(
+                    "SELECT name, event, hook_type, config_json, priority, enabled "
+                    "FROM agent_hooks WHERE org_id = %s AND enabled = TRUE ORDER BY priority",
+                    (org_id,),
+                )
+                hooks = [
+                    {
+                        "name": r[0],
+                        "event": r[1],
+                        "hook_type": r[2],
+                        "config_json": r[3],
+                        "priority": r[4],
+                        "enabled": bool(r[5]),
+                    }
+                    for r in cur.fetchall()
+                ]
+    except Exception as exc:
+        logger.warning("Harness state load skipped: %s", exc)
+    return harness_cfg, skills, hooks
+
+
+def _persist_run_and_messages(
+    *,
+    run_id: str,
+    org_id: str,
+    session_id: str,
+    agent_id: str | None,
+    task_id: str,
+    user_prompt: str,
+    assistant_reply: str,
+    citations: list[dict],
+    status: str,
+    loop_mode: str,
+    step_count: int,
+    tool_call_count: int,
+    latency_ms: float,
+    root_hash: str,
+    error_message: str | None,
+    spans: list[dict],
+) -> None:
+    try:
+        with psycopg.connect(sync_db_url, autocommit=True) as conn:
+            with conn.cursor() as cur:
+                title = (user_prompt.strip().replace("\n", " ")[:48] or "New Session")
+                cur.execute(
+                    """
+                    INSERT INTO chat_sessions (id, org_id, agent_id, title)
+                    VALUES (%s, %s, %s, %s)
+                    ON CONFLICT (id) DO UPDATE SET updated_at = NOW(), agent_id = COALESCE(EXCLUDED.agent_id, chat_sessions.agent_id)
+                    """,
+                    (session_id, org_id, agent_id, title),
+                )
+                cur.execute(
+                    """
+                    INSERT INTO agent_runs
+                        (id, org_id, session_id, agent_id, task_id, status, loop_mode,
+                         step_count, tool_call_count, latency_ms, root_hash, error_message, finished_at)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, NOW())
+                    """,
+                    (
+                        run_id, org_id, session_id, agent_id, task_id, status, loop_mode,
+                        step_count, tool_call_count, str(round(latency_ms, 1)), root_hash, error_message,
+                    ),
+                )
+                for sp in spans:
+                    cur.execute(
+                        """
+                        INSERT INTO run_spans
+                            (id, run_id, org_id, parent_span_id, seq, span_type, name, status,
+                             input_json, output_json, metadata_json, latency_ms, prev_hash, span_hash,
+                             started_at, finished_at)
+                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                        """,
+                        (
+                            sp["id"], sp["run_id"], sp["org_id"], sp["parent_span_id"], sp["seq"],
+                            sp["span_type"], sp["name"], sp["status"], sp["input_json"], sp["output_json"],
+                            sp["metadata_json"], str(sp["latency_ms"]), sp["prev_hash"], sp["span_hash"],
+                            sp["started_at"], sp["finished_at"],
+                        ),
+                    )
+                cur.execute(
+                    """
+                    INSERT INTO chat_messages (id, session_id, org_id, role, content, citations_json, run_id)
+                    VALUES (%s, %s, %s, 'user', %s, '[]', %s)
+                    """,
+                    (str(uuid.uuid4()), session_id, org_id, user_prompt, run_id),
+                )
+                cur.execute(
+                    """
+                    INSERT INTO chat_messages (id, session_id, org_id, role, content, citations_json, run_id)
+                    VALUES (%s, %s, %s, 'agent', %s, %s, %s)
+                    """,
+                    (str(uuid.uuid4()), session_id, org_id, assistant_reply, json.dumps(citations), run_id),
+                )
+    except Exception as exc:
+        logger.warning("Failed to persist harness run/messages: %s", exc)
+
+
 def run_agent_workflow(
     prompt: str,
     task_id: str,
@@ -102,8 +244,88 @@ def run_agent_workflow(
     org_id: str,
     agent_id: str | None = None,
 ):
+    run_id = str(uuid.uuid4())
+    run_started = time.perf_counter()
+    channel_name = f"channel_{task_id}"
+    collected_citations: list[dict] = []
+
+    def _emit_span(sp_dict: dict) -> None:
+        redis_client.publish(
+            channel_name,
+            json.dumps({"status": "processing", "step": "span", "span": sp_dict}),
+        )
+
+    recorder = AuditChainRecorder(run_id=run_id, org_id=org_id, emit_fn=_emit_span)
     system_prompt, model_name, agent_purpose, provider, base_url = _load_agent_config(org_id, agent_id)
+    harness_cfg, org_skills, org_hooks = _load_harness_state(org_id, agent_id)
+
+    loop_guard = LoopGuard(
+        loop_mode=str(harness_cfg.get("loop_mode") or "react"),
+        max_iterations=int(harness_cfg.get("max_iterations") or 8),
+        max_tool_calls=int(harness_cfg.get("max_tool_calls") or 12),
+        max_wall_time_s=float(harness_cfg.get("max_wall_time_s") or 90.0),
+        doom_loop_threshold=int(harness_cfg.get("doom_loop_threshold") or 2),
+    )
+
+    # Hook: before_agent
+    pre_ctx = run_hook_pipeline(HookContext(event="before_agent", text=prompt), org_hooks)
+    recorder.record(
+        span_type="hook",
+        name="before_agent",
+        status="blocked" if pre_ctx.blocked else "ok",
+        input_data={"prompt_len": len(prompt)},
+        output_data={"modifications": pre_ctx.modifications, "blocked": pre_ctx.blocked},
+    )
+    if pre_ctx.blocked:
+        msg = pre_ctx.block_reason or "Request blocked by before_agent hook."
+        _persist_run_and_messages(
+            run_id=run_id, org_id=org_id, session_id=session_id, agent_id=agent_id,
+            task_id=task_id, user_prompt=prompt, assistant_reply=msg, citations=[],
+            status="halted", loop_mode=loop_guard.loop_mode, step_count=0,
+            tool_call_count=0, latency_ms=(time.perf_counter() - run_started) * 1000,
+            root_hash=recorder.root_hash, error_message=msg,
+            spans=[s.to_dict() for s in recorder.spans],
+        )
+        redis_client.publish(channel_name, json.dumps({"status": "completed", "result": msg, "run_id": run_id}))
+        return msg
+
+    # Progressive Skills Injection
+    active_skills = match_skills(pre_ctx.text, org_skills)
+    skills_block = format_skills_block(active_skills)
+    if active_skills:
+        recorder.record(
+            span_type="skill_load",
+            name="progressive_skills",
+            input_data={"available": len(org_skills)},
+            output_data={"loaded": [s["name"] for s in active_skills]},
+        )
+
+    # Hook: before_model (redact PII / prompt policy)
+    bm_ctx = run_hook_pipeline(HookContext(event="before_model", text=pre_ctx.text), org_hooks)
+    effective_prompt = bm_ctx.text
+    recorder.record(
+        span_type="hook",
+        name="before_model",
+        status="blocked" if bm_ctx.blocked else "ok",
+        input_data={"prompt_len": len(pre_ctx.text)},
+        output_data={"modifications": bm_ctx.modifications, "blocked": bm_ctx.blocked},
+    )
+    if bm_ctx.blocked:
+        msg = bm_ctx.block_reason or "Request blocked by before_model hook."
+        _persist_run_and_messages(
+            run_id=run_id, org_id=org_id, session_id=session_id, agent_id=agent_id,
+            task_id=task_id, user_prompt=prompt, assistant_reply=msg, citations=[],
+            status="halted", loop_mode=loop_guard.loop_mode, step_count=0,
+            tool_call_count=0, latency_ms=(time.perf_counter() - run_started) * 1000,
+            root_hash=recorder.root_hash, error_message=msg,
+            spans=[s.to_dict() for s in recorder.spans],
+        )
+        redis_client.publish(channel_name, json.dumps({"status": "completed", "result": msg, "run_id": run_id}))
+        return msg
+
     full_system = f"{system_prompt}\n\nAgent purpose: {agent_purpose}"
+    if skills_block:
+        full_system = f"{full_system}\n\n{skills_block}"
 
     llm = build_chat_model(
         provider=provider,
@@ -112,7 +334,6 @@ def run_agent_workflow(
         base_url=base_url,
         temperature=0,
     )
-    channel_name = f"channel_{task_id}"
 
     @tool
     def search_company_documents(query: str) -> str:
@@ -182,6 +403,13 @@ def run_agent_workflow(
             }
             for item, score in selected
         ]
+        collected_citations.extend(citations)
+        recorder.record(
+            span_type="rag_retrieve",
+            name="hybrid_rrf_search",
+            input_data={"query": query, "candidate_limit": candidate_limit},
+            output_data={"hits": len(citations), "top_files": [c["filename"] for c in citations]},
+        )
         redis_client.publish(
             channel_name,
             json.dumps(
@@ -380,8 +608,14 @@ def run_agent_workflow(
                     )
                     logger.info("Loaded MCP tool: %s from %s", safe_tool_name, ms_name)
 
-    route_decision = route_prompt(prompt, tenant_id=org_id)
+    route_decision = route_prompt(effective_prompt, tenant_id=org_id)
     if route_decision:
+        recorder.record(
+            span_type="route",
+            name="embedroute_router",
+            input_data={"prompt_len": len(effective_prompt)},
+            output_data=route_decision,
+        )
         redis_client.publish(
             channel_name,
             json.dumps(
@@ -394,52 +628,139 @@ def run_agent_workflow(
             ),
         )
 
-    redis_client.publish(channel_name, json.dumps({"status": "started", "message": "Agent initialized..."}))
+    redis_client.publish(
+        channel_name,
+        json.dumps({"status": "started", "message": "Harness initialized…", "run_id": run_id}),
+    )
 
     final_message = ""
+    run_status = "completed"
+    run_error: str | None = None
 
     global _checkpointer_initialized
-    with psycopg.connect(sync_db_url, autocommit=True) as conn:
-        checkpointer = PostgresSaver(conn)
-        if not _checkpointer_initialized:
-            checkpointer.setup()
-            _checkpointer_initialized = True
+    try:
+        with psycopg.connect(sync_db_url, autocommit=True) as conn:
+            checkpointer = PostgresSaver(conn)
+            if not _checkpointer_initialized:
+                checkpointer.setup()
+                _checkpointer_initialized = True
 
-        agent_executor = create_react_agent(
-            llm,
-            tools,
-            prompt=full_system,
-            checkpointer=checkpointer,
+            agent_executor = create_react_agent(
+                llm,
+                tools,
+                prompt=full_system,
+                checkpointer=checkpointer,
+            )
+            config = {"configurable": {"thread_id": session_id}}
+
+            for event in agent_executor.stream(
+                {"messages": [("user", effective_prompt)]},
+                config=config,
+            ):
+                loop_guard.check_step()
+                for node_name, node_data in event.items():
+                    step_start = time.perf_counter()
+                    if node_name == "agent":
+                        msg = "Agent is reasoning..."
+                        if "messages" in node_data and len(node_data["messages"]) > 0:
+                            last_m = node_data["messages"][-1]
+                            raw_content = last_m.content
+                            if isinstance(raw_content, list):
+                                text_parts = [
+                                    part.get("text", "") if isinstance(part, dict) else str(part)
+                                    for part in raw_content
+                                ]
+                                final_message = "".join(text_parts) or final_message
+                            elif raw_content:
+                                final_message = raw_content
+                            tcalls = getattr(last_m, "tool_calls", None) or []
+                            for tc in tcalls:
+                                loop_guard.check_tool_call(str(tc.get("name")), tc.get("args"))
+                            recorder.record(
+                                span_type="llm_call",
+                                name=f"{provider}:{model_name}",
+                                input_data={"step": loop_guard.iterations},
+                                output_data={"chars": len(final_message), "tool_calls": len(tcalls)},
+                                latency_ms=(time.perf_counter() - step_start) * 1000,
+                            )
+                    elif node_name == "tools":
+                        msg = "Agent is executing an approved tool..."
+                        recorder.record(
+                            span_type="tool_call",
+                            name="tool_node",
+                            input_data={"step": loop_guard.iterations},
+                            output_data={"tool_calls_total": loop_guard.tool_calls},
+                            latency_ms=(time.perf_counter() - step_start) * 1000,
+                        )
+                    else:
+                        msg = f"Agent is at step: {node_name}"
+
+                    redis_client.publish(
+                        channel_name,
+                        json.dumps({"status": "processing", "step": node_name, "message": msg}),
+                    )
+    except LoopGuardTripped as exc:
+        run_status = "halted"
+        run_error = exc.reason
+        final_message = f"{final_message}\n\n[Harness halted: {exc.reason}]".strip()
+        recorder.record(
+            span_type="loop_decision",
+            name=exc.code,
+            status="halted",
+            input_data=loop_guard.snapshot(),
+            output_data={"reason": exc.reason},
         )
-        config = {"configurable": {"thread_id": session_id}}
+    except Exception as exc:
+        run_status = "failed"
+        run_error = str(exc)
+        recorder.record(
+            span_type="error",
+            name=type(exc).__name__,
+            status="error",
+            input_data=loop_guard.snapshot(),
+            output_data={"error": str(exc)},
+        )
+        raise
+    finally:
+        # Hook: after_model / after_agent
+        post_ctx = run_hook_pipeline(HookContext(event="after_model", text=final_message), org_hooks)
+        final_message = post_ctx.text
+        recorder.record(
+            span_type="hook",
+            name="after_agent",
+            status=run_status,
+            input_data=loop_guard.snapshot(),
+            output_data={"modifications": post_ctx.modifications, "reply_chars": len(final_message)},
+        )
+        _persist_run_and_messages(
+            run_id=run_id,
+            org_id=org_id,
+            session_id=session_id,
+            agent_id=agent_id,
+            task_id=task_id,
+            user_prompt=prompt,
+            assistant_reply=final_message or (f"Error: {run_error}" if run_error else ""),
+            citations=collected_citations,
+            status=run_status,
+            loop_mode=loop_guard.loop_mode,
+            step_count=loop_guard.iterations,
+            tool_call_count=loop_guard.tool_calls,
+            latency_ms=(time.perf_counter() - run_started) * 1000,
+            root_hash=recorder.root_hash,
+            error_message=run_error,
+            spans=[s.to_dict() for s in recorder.spans],
+        )
 
-        for event in agent_executor.stream(
-            {"messages": [("user", prompt)]},
-            config=config,
-        ):
-            for node_name, node_data in event.items():
-                if node_name == "agent":
-                    msg = "Agent is reasoning..."
-                    if "messages" in node_data and len(node_data["messages"]) > 0:
-                        raw_content = node_data["messages"][-1].content
-                        if isinstance(raw_content, list):
-                            text_parts = [
-                                part.get("text", "") if isinstance(part, dict) else str(part)
-                                for part in raw_content
-                            ]
-                            final_message = "".join(text_parts) or final_message
-                        elif raw_content:
-                            final_message = raw_content
-
-                elif node_name == "tools":
-                    msg = "Agent is executing an approved tool..."
-                else:
-                    msg = f"Agent is at step: {node_name}"
-
-                redis_client.publish(
-                    channel_name,
-                    json.dumps({"status": "processing", "step": node_name, "message": msg}),
-                )
-
-    redis_client.publish(channel_name, json.dumps({"status": "completed", "result": final_message}))
+    redis_client.publish(
+        channel_name,
+        json.dumps(
+            {
+                "status": "completed",
+                "result": final_message,
+                "run_id": run_id,
+                "root_hash": recorder.root_hash,
+                "citations": collected_citations,
+            }
+        ),
+    )
     return final_message

@@ -5,7 +5,7 @@ from fastapi import FastAPI
 from config import settings
 from database import engine, Base
 import models
-from routers import organizations, agents, documents, tools, users, chats, mcp, governance
+from routers import organizations, agents, documents, tools, users, chats, mcp, governance, harness_api
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 
@@ -96,6 +96,12 @@ async def lifespan(app: FastAPI):
         await conn.execute(text(
             "ALTER TABLE agent_definitions ADD COLUMN IF NOT EXISTS base_url VARCHAR"
         ))
+        await conn.execute(text(
+            "ALTER TABLE agent_definitions ADD COLUMN IF NOT EXISTS graph_json TEXT"
+        ))
+        await conn.execute(text(
+            "ALTER TABLE agent_definitions ADD COLUMN IF NOT EXISTS harness_config_json TEXT DEFAULT '{}'"
+        ))
 
         # Allow one secret per (org_id, provider) instead of single secret per org
         await conn.execute(text(
@@ -136,6 +142,7 @@ app.include_router(users.router)
 app.include_router(chats.router)
 app.include_router(mcp.router)
 app.include_router(governance.router)
+app.include_router(harness_api.router)
 
 @app.get("/health")
 async def health_check():

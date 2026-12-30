@@ -28,14 +28,14 @@
 
         <div class="wb-ch">
           <button type="button" class="wb-ch__hd" (click)="savedChatsPanelOpen = !savedChatsPanelOpen">
-            Saved Sessions <span class="wb-ch__cnt">{{ savedChats.length }}</span>
+            History <span class="wb-ch__cnt">{{ sessions.length }}</span>
           </button>
           <div class="wb-fold" [class.is-open]="savedChatsPanelOpen">
             <ul class="wb-ch__ul">
-              <li *ngIf="savedChats.length === 0" class="wb-empty">Empty</li>
-              <li *ngFor="let c of savedChats" class="wb-row">
-                <button type="button" class="wb-it truncate" (click)="loadSavedChat(c)" [title]="c.title">{{ c.title }}</button>
-                <button type="button" class="wb-del" (click)="deleteSavedChat(c)" title="Delete" aria-label="Delete saved session">×</button>
+              <li *ngIf="sessions.length === 0" class="wb-empty">No sessions yet</li>
+              <li *ngFor="let s of sessions" class="wb-row">
+                <button type="button" class="wb-it truncate" [class.is-cur]="sessionId === s.id" (click)="openSession(s)" [title]="s.title">{{ s.title }}</button>
+                <button type="button" class="wb-del" (click)="removeSession(s)" title="Delete session" aria-label="Delete session">×</button>
               </li>
             </ul>
           </div>
@@ -226,7 +226,10 @@
               <div class="sess-agent-card__hd">
                 <strong>{{ selectedAgent?.name || 'Agent' }}</strong>
                 <span class="sess-agent-card__tag">{{ selectedAgent?.model_name || 'local' }}</span>
-                <button *ngIf="!msg.isStreaming && msg.content" type="button" class="sess-copy" (click)="copyMessage(msg.content)" title="Copy response">Copy</button>
+                <div class="ml-auto flex items-center gap-1.5">
+                  <a *ngIf="msg.runId" [routerLink]="['/runs']" [queryParams]="{ runId: msg.runId }" class="sess-copy no-underline" title="Inspect audit chain trace">Trace</a>
+                  <button *ngIf="!msg.isStreaming && msg.content" type="button" class="sess-copy" (click)="copyMessage(msg.content)" title="Copy response">Copy</button>
+                </div>
               </div>
               <div class="sess-agent-card__body" [class.is-streaming]="msg.isStreaming" [innerHTML]="renderMessage(msg.content, msg.isStreaming)"></div>
               <div *ngIf="msg.citations?.length" class="sess-cites">

@@ -1,0 +1,435 @@
+"""Unified API router for Persistent Chat Sessions, Harness Runs/Spans Audit Chain, Skills, and Hooks."""
+from __future__ import annotations
+
+import json
+import uuid
+from typing import Optional
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel
+from sqlalchemy import desc, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+import models
+from database import get_db
+from harness.audit_chain import verify_chain
+from security import require_organization
+
+router = APIRouter(tags=["Harness & Observability"])
+
+
+# ---------- Schemas ----------
+
+class SessionCreate(BaseModel):
+    id: Optional[str] = None
+    agent_id: Optional[UUID] = None
+    title: str = "New Session"
+
+
+class SessionRename(BaseModel):
+    title: str
+
+
+class SkillUpsert(BaseModel):
+    name: str
+    description: str = ""
+    trigger_keywords: str = ""
+    instructions_md: str
+    enabled: bool = True
+
+
+class HookUpsert(BaseModel):
+    name: str
+    event: str = "before_model"
+    hook_type: str = "redact_pii"
+    config_json: str = "{}"
+    priority: int = 100
+    enabled: bool = True
+
+
+# ---------- Persistent Chat Sessions ----------
+
+@router.get("/sessions")
+async def list_sessions(
+    limit: int = Query(default=50, ge=1, le=200),
+    current_user: models.User = Depends(require_organization),
+    db: AsyncSession = Depends(get_db),
+):
+    stmt = (
+        select(models.ChatSession)
+        .where(models.ChatSession.org_id == current_user.org_id)
+        .order_by(desc(models.ChatSession.updated_at))
+        .limit(limit)
+    )
+    rows = (await db.execute(stmt)).scalars().all()
+    return [
+        {
+            "id": r.id,
+            "agent_id": str(r.agent_id) if r.agent_id else None,
+            "title": r.title,
+            "created_at": r.created_at.isoformat() if r.created_at else None,
+            "updated_at": r.updated_at.isoformat() if r.updated_at else None,
+        }
+        for r in rows
+    ]
+
+
+@router.post("/sessions")
+async def create_session(
+    payload: SessionCreate,
+    current_user: models.User = Depends(require_organization),
+    db: AsyncSession = Depends(get_db),
+):
+    sid = (payload.id or str(uuid.uuid4())).strip()
+    existing = await db.get(models.ChatSession, sid)
+    if existing:
+        if existing.org_id != current_user.org_id:
+            raise HTTPException(status_code=403, detail="Session belongs to another organization.")
+        return {
+            "id": existing.id,
+            "agent_id": str(existing.agent_id) if existing.agent_id else None,
+            "title": existing.title,
+        }
+
+    session = models.ChatSession(
+        id=sid,
+        org_id=current_user.org_id,
+        agent_id=payload.agent_id,
+        user_uid=current_user.uid,
+        title=payload.title.strip() or "New Session",
+    )
+    db.add(session)
+    await db.commit()
+    await db.refresh(session)
+    return {
+        "id": session.id,
+        "agent_id": str(session.agent_id) if session.agent_id else None,
+        "title": session.title,
+        "created_at": session.created_at.isoformat() if session.created_at else None,
+        "updated_at": session.updated_at.isoformat() if session.updated_at else None,
+    }
+
+
+@router.get("/sessions/{session_id}")
+async def get_session_with_messages(
+    session_id: str,
+    current_user: models.User = Depends(require_organization),
+    db: AsyncSession = Depends(get_db),
+):
+    session = await db.get(models.ChatSession, session_id)
+    if not session or session.org_id != current_user.org_id:
+        raise HTTPException(status_code=404, detail="Session not found.")
+
+    msg_stmt = (
+        select(models.ChatMessage)
+        .where(
+            models.ChatMessage.session_id == session_id,
+            models.ChatMessage.org_id == current_user.org_id,
+        )
+        .order_by(models.ChatMessage.created_at)
+    )
+    messages = (await db.execute(msg_stmt)).scalars().all()
+    return {
+        "id": session.id,
+        "agent_id": str(session.agent_id) if session.agent_id else None,
+        "title": session.title,
+        "messages": [
+            {
+                "id": str(m.id),
+                "role": m.role,
+                "content": m.content,
+                "citations": json.loads(m.citations_json or "[]"),
+                "run_id": m.run_id,
+                "created_at": m.created_at.isoformat() if m.created_at else None,
+            }
+            for m in messages
+        ],
+    }
+
+
+@router.patch("/sessions/{session_id}")
+async def rename_session(
+    session_id: str,
+    payload: SessionRename,
+    current_user: models.User = Depends(require_organization),
+    db: AsyncSession = Depends(get_db),
+):
+    session = await db.get(models.ChatSession, session_id)
+    if not session or session.org_id != current_user.org_id:
+        raise HTTPException(status_code=404, detail="Session not found.")
+    session.title = payload.title.strip() or session.title
+    await db.commit()
+    return {"id": session.id, "title": session.title}
+
+
+@router.delete("/sessions/{session_id}")
+async def delete_session(
+    session_id: str,
+    current_user: models.User = Depends(require_organization),
+    db: AsyncSession = Depends(get_db),
+):
+    session = await db.get(models.ChatSession, session_id)
+    if not session or session.org_id != current_user.org_id:
+        raise HTTPException(status_code=404, detail="Session not found.")
+    await db.delete(session)
+    await db.commit()
+    return {"message": "Session deleted."}
+
+
+# ---------- Runs & Hash-Chained Audit Spans ----------
+
+@router.get("/runs")
+async def list_runs(
+    limit: int = Query(default=50, ge=1, le=200),
+    status: str = Query(default=""),
+    current_user: models.User = Depends(require_organization),
+    db: AsyncSession = Depends(get_db),
+):
+    stmt = (
+        select(models.AgentRun)
+        .where(models.AgentRun.org_id == current_user.org_id)
+        .order_by(desc(models.AgentRun.started_at))
+        .limit(limit)
+    )
+    if status.strip():
+        stmt = stmt.where(models.AgentRun.status == status.strip())
+    rows = (await db.execute(stmt)).scalars().all()
+
+    total = len(rows)
+    completed = sum(1 for r in rows if r.status == "completed")
+    halted = sum(1 for r in rows if r.status == "halted")
+    failed = sum(1 for r in rows if r.status == "failed")
+    latencies = [float(r.latency_ms) for r in rows if r.latency_ms]
+
+    return {
+        "summary": {
+            "total": total,
+            "completed": completed,
+            "halted": halted,
+            "failed": failed,
+            "avg_latency_ms": round(sum(latencies) / len(latencies), 1) if latencies else 0.0,
+        },
+        "runs": [
+            {
+                "id": r.id,
+                "session_id": r.session_id,
+                "agent_id": str(r.agent_id) if r.agent_id else None,
+                "task_id": r.task_id,
+                "status": r.status,
+                "loop_mode": r.loop_mode,
+                "step_count": r.step_count,
+                "tool_call_count": r.tool_call_count,
+                "latency_ms": float(r.latency_ms) if r.latency_ms else None,
+                "root_hash": r.root_hash,
+                "error_message": r.error_message,
+                "started_at": r.started_at.isoformat() if r.started_at else None,
+                "finished_at": r.finished_at.isoformat() if r.finished_at else None,
+            }
+            for r in rows
+        ],
+    }
+
+
+@router.get("/runs/{run_id}")
+async def get_run_detail(
+    run_id: str,
+    current_user: models.User = Depends(require_organization),
+    db: AsyncSession = Depends(get_db),
+):
+    run = await db.get(models.AgentRun, run_id)
+    if not run or run.org_id != current_user.org_id:
+        raise HTTPException(status_code=404, detail="Run not found.")
+
+    span_stmt = (
+        select(models.RunSpan)
+        .where(models.RunSpan.run_id == run_id, models.RunSpan.org_id == current_user.org_id)
+        .order_by(models.RunSpan.seq)
+    )
+    spans = (await db.execute(span_stmt)).scalars().all()
+    span_dicts = [
+        {
+            "id": s.id,
+            "run_id": s.run_id,
+            "parent_span_id": s.parent_span_id,
+            "seq": s.seq,
+            "span_type": s.span_type,
+            "name": s.name,
+            "status": s.status,
+            "input_json": s.input_json,
+            "output_json": s.output_json,
+            "metadata_json": s.metadata_json,
+            "latency_ms": float(s.latency_ms) if s.latency_ms else 0.0,
+            "prev_hash": s.prev_hash,
+            "span_hash": s.span_hash,
+            "started_at": s.started_at.isoformat() if s.started_at else None,
+            "finished_at": s.finished_at.isoformat() if s.finished_at else None,
+        }
+        for s in spans
+    ]
+    return {
+        "run": {
+            "id": run.id,
+            "session_id": run.session_id,
+            "agent_id": str(run.agent_id) if run.agent_id else None,
+            "status": run.status,
+            "loop_mode": run.loop_mode,
+            "step_count": run.step_count,
+            "tool_call_count": run.tool_call_count,
+            "latency_ms": float(run.latency_ms) if run.latency_ms else None,
+            "root_hash": run.root_hash,
+            "error_message": run.error_message,
+            "started_at": run.started_at.isoformat() if run.started_at else None,
+            "finished_at": run.finished_at.isoformat() if run.finished_at else None,
+        },
+        "spans": span_dicts,
+        "integrity": verify_chain(span_dicts),
+    }
+
+
+@router.get("/runs/{run_id}/verify")
+async def verify_run_chain(
+    run_id: str,
+    current_user: models.User = Depends(require_organization),
+    db: AsyncSession = Depends(get_db),
+):
+    detail = await get_run_detail(run_id, current_user, db)
+    return detail["integrity"]
+
+
+# ---------- Progressive Skills CRUD ----------
+
+@router.get("/skills")
+async def list_skills(
+    current_user: models.User = Depends(require_organization),
+    db: AsyncSession = Depends(get_db),
+):
+    stmt = (
+        select(models.AgentSkill)
+        .where(models.AgentSkill.org_id == current_user.org_id)
+        .order_by(desc(models.AgentSkill.created_at))
+    )
+    rows = (await db.execute(stmt)).scalars().all()
+    return [
+        {
+            "id": str(r.id),
+            "name": r.name,
+            "description": r.description,
+            "trigger_keywords": r.trigger_keywords,
+            "instructions_md": r.instructions_md,
+            "enabled": bool(r.enabled),
+            "created_at": r.created_at.isoformat() if r.created_at else None,
+        }
+        for r in rows
+    ]
+
+
+@router.post("/skills")
+async def create_skill(
+    payload: SkillUpsert,
+    current_user: models.User = Depends(require_organization),
+    db: AsyncSession = Depends(get_db),
+):
+    sk = models.AgentSkill(
+        org_id=current_user.org_id,
+        name=payload.name.strip(),
+        description=payload.description.strip(),
+        trigger_keywords=payload.trigger_keywords.strip(),
+        instructions_md=payload.instructions_md.strip(),
+        enabled=bool(payload.enabled),
+    )
+    db.add(sk)
+    await db.commit()
+    await db.refresh(sk)
+    return {
+        "id": str(sk.id),
+        "name": sk.name,
+        "description": sk.description,
+        "trigger_keywords": sk.trigger_keywords,
+        "instructions_md": sk.instructions_md,
+        "enabled": bool(sk.enabled),
+    }
+
+
+@router.delete("/skills/{skill_id}")
+async def delete_skill(
+    skill_id: UUID,
+    current_user: models.User = Depends(require_organization),
+    db: AsyncSession = Depends(get_db),
+):
+    sk = await db.get(models.AgentSkill, skill_id)
+    if not sk or sk.org_id != current_user.org_id:
+        raise HTTPException(status_code=404, detail="Skill not found.")
+    await db.delete(sk)
+    await db.commit()
+    return {"message": "Skill deleted."}
+
+
+# ---------- Lifecycle Hooks CRUD ----------
+
+@router.get("/hooks")
+async def list_hooks(
+    current_user: models.User = Depends(require_organization),
+    db: AsyncSession = Depends(get_db),
+):
+    stmt = (
+        select(models.AgentHook)
+        .where(models.AgentHook.org_id == current_user.org_id)
+        .order_by(models.AgentHook.priority)
+    )
+    rows = (await db.execute(stmt)).scalars().all()
+    return [
+        {
+            "id": str(r.id),
+            "name": r.name,
+            "event": r.event,
+            "hook_type": r.hook_type,
+            "config_json": r.config_json,
+            "priority": r.priority,
+            "enabled": bool(r.enabled),
+        }
+        for r in rows
+    ]
+
+
+@router.post("/hooks")
+async def create_hook(
+    payload: HookUpsert,
+    current_user: models.User = Depends(require_organization),
+    db: AsyncSession = Depends(get_db),
+):
+    hk = models.AgentHook(
+        org_id=current_user.org_id,
+        name=payload.name.strip(),
+        event=payload.event.strip(),
+        hook_type=payload.hook_type.strip(),
+        config_json=payload.config_json or "{}",
+        priority=int(payload.priority),
+        enabled=bool(payload.enabled),
+    )
+    db.add(hk)
+    await db.commit()
+    await db.refresh(hk)
+    return {
+        "id": str(hk.id),
+        "name": hk.name,
+        "event": hk.event,
+        "hook_type": hk.hook_type,
+        "config_json": hk.config_json,
+        "priority": hk.priority,
+        "enabled": bool(hk.enabled),
+    }
+
+
+@router.delete("/hooks/{hook_id}")
+async def delete_hook(
+    hook_id: UUID,
+    current_user: models.User = Depends(require_organization),
+    db: AsyncSession = Depends(get_db),
+):
+    hk = await db.get(models.AgentHook, hook_id)
+    if not hk or hk.org_id != current_user.org_id:
+        raise HTTPException(status_code=404, detail="Hook not found.")
+    await db.delete(hk)
+    await db.commit()
+    return {"message": "Hook deleted."}

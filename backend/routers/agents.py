@@ -39,9 +39,11 @@ def _agent_to_response(
         name=agent.name,
         purpose=agent.purpose,
         system_prompt=agent.system_prompt,
-        provider=agent.provider or "google",
+        provider=agent.provider or "embedroute",
         model_name=agent.model_name,
         base_url=agent.base_url,
+        graph_json=agent.graph_json,
+        harness_config_json=agent.harness_config_json or "{}",
         tool_ids=tool_ids,
         mcp_server_ids=mcp_server_ids or [],
         created_at=agent.created_at,
@@ -62,6 +64,8 @@ async def create_agent_definition(
         provider=(agent.provider or "embedroute").lower().strip(),
         model_name=agent.model_name.strip() or "Qwen2.5-0.5B-Instruct",
         base_url=agent.base_url.strip() if agent.base_url else None,
+        graph_json=agent.graph_json,
+        harness_config_json=agent.harness_config_json or "{}",
     )
     db.add(db_agent)
     await db.flush()
@@ -282,6 +286,10 @@ async def update_agent_definition(
     agent.provider = (agent_data.provider or "embedroute").lower().strip()
     agent.model_name = agent_data.model_name.strip() or "Qwen2.5-0.5B-Instruct"
     agent.base_url = agent_data.base_url.strip() if agent_data.base_url else None
+    if agent_data.graph_json is not None:
+        agent.graph_json = agent_data.graph_json
+    if agent_data.harness_config_json is not None:
+        agent.harness_config_json = agent_data.harness_config_json
 
     await sync_agent_tool_bindings(
         db, agent.id, current_user.org_id, agent_data.tool_ids

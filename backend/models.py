@@ -1,6 +1,6 @@
 import secrets
 import uuid
-from sqlalchemy import Column, String, ForeignKey, DateTime, Text, Boolean
+from sqlalchemy import Column, String, ForeignKey, DateTime, Text, Boolean, Integer
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.sql import func
 from sqlalchemy.orm import relationship
@@ -26,6 +26,7 @@ class Organization(Base):
     agents = relationship("AgentDefinition", back_populates="organization", cascade="all, delete-orphan")
     users = relationship("User", back_populates="organization", cascade="all, delete-orphan")
 
+
 class OrganizationSecret(Base):
     __tablename__ = "organization_secrets"
 
@@ -38,6 +39,7 @@ class OrganizationSecret(Base):
 
     organization = relationship("Organization")
 
+
 class DocumentChunk(Base):
     __tablename__ = "document_chunks"
 
@@ -45,12 +47,11 @@ class DocumentChunk(Base):
     org_id = Column(UUID(as_uuid=True), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False)
     filename = Column(String, nullable=False)
     content = Column(Text, nullable=False)
-    
     embedding = Column(Vector(384), nullable=False)
-    
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
     organization = relationship("Organization")
+
 
 class CustomTool(Base):
     __tablename__ = "custom_tools"
@@ -69,19 +70,13 @@ class CustomTool(Base):
 
     organization = relationship("Organization")
 
+
 class AgentToolBinding(Base):
     __tablename__ = "agent_tool_bindings"
 
-    agent_id = Column(
-        UUID(as_uuid=True),
-        ForeignKey("agent_definitions.id", ondelete="CASCADE"),
-        primary_key=True,
-    )
-    tool_id = Column(
-        UUID(as_uuid=True),
-        ForeignKey("custom_tools.id", ondelete="CASCADE"),
-        primary_key=True,
-    )
+    agent_id = Column(UUID(as_uuid=True), ForeignKey("agent_definitions.id", ondelete="CASCADE"), primary_key=True)
+    tool_id = Column(UUID(as_uuid=True), ForeignKey("custom_tools.id", ondelete="CASCADE"), primary_key=True)
+
 
 class AgentDefinition(Base):
     __tablename__ = "agent_definitions"
@@ -94,19 +89,13 @@ class AgentDefinition(Base):
     provider = Column(String, nullable=False, default="embedroute")
     model_name = Column(String, nullable=False, default="Qwen2.5-0.5B-Instruct")
     base_url = Column(String, nullable=True)
+    graph_json = Column(Text, nullable=True)
+    harness_config_json = Column(Text, nullable=True, default="{}")
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
     organization = relationship("Organization", back_populates="agents")
-    tool_bindings = relationship(
-        "AgentToolBinding",
-        cascade="all, delete-orphan",
-        passive_deletes=True,
-    )
-    mcp_bindings = relationship(
-        "AgentMcpBinding",
-        cascade="all, delete-orphan",
-        passive_deletes=True,
-    )
+    tool_bindings = relationship("AgentToolBinding", cascade="all, delete-orphan", passive_deletes=True)
+    mcp_bindings = relationship("AgentMcpBinding", cascade="all, delete-orphan", passive_deletes=True)
 
 
 class McpServer(Base):
@@ -132,26 +121,17 @@ class McpServer(Base):
 class AgentMcpBinding(Base):
     __tablename__ = "agent_mcp_bindings"
 
-    agent_id = Column(
-        UUID(as_uuid=True),
-        ForeignKey("agent_definitions.id", ondelete="CASCADE"),
-        primary_key=True,
-    )
-    server_id = Column(
-        UUID(as_uuid=True),
-        ForeignKey("mcp_servers.id", ondelete="CASCADE"),
-        primary_key=True,
-    )
+    agent_id = Column(UUID(as_uuid=True), ForeignKey("agent_definitions.id", ondelete="CASCADE"), primary_key=True)
+    server_id = Column(UUID(as_uuid=True), ForeignKey("mcp_servers.id", ondelete="CASCADE"), primary_key=True)
+
 
 class User(Base):
     __tablename__ = "users"
 
     uid = Column(String, primary_key=True, index=True)
     email = Column(String, unique=True, index=True, nullable=False)
-    
     org_id = Column(UUID(as_uuid=True), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=True)
     role = Column(String, nullable=False, default="owner")
-
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
     organization = relationship("Organization")
@@ -215,3 +195,97 @@ class SavedChat(Base):
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
     organization = relationship("Organization")
+
+
+class AgentSkill(Base):
+    __tablename__ = "agent_skills"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    org_id = Column(UUID(as_uuid=True), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)
+    name = Column(String, nullable=False)
+    description = Column(Text, nullable=False, default="")
+    trigger_keywords = Column(Text, nullable=False, default="")
+    instructions_md = Column(Text, nullable=False)
+    enabled = Column(Boolean, nullable=False, default=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class AgentHook(Base):
+    __tablename__ = "agent_hooks"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    org_id = Column(UUID(as_uuid=True), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)
+    name = Column(String, nullable=False)
+    event = Column(String, nullable=False, default="before_model")
+    hook_type = Column(String, nullable=False, default="redact_pii")
+    config_json = Column(Text, nullable=False, default="{}")
+    priority = Column(Integer, nullable=False, default=100)
+    enabled = Column(Boolean, nullable=False, default=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+
+class ChatSession(Base):
+    __tablename__ = "chat_sessions"
+
+    id = Column(String, primary_key=True)
+    org_id = Column(UUID(as_uuid=True), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)
+    agent_id = Column(UUID(as_uuid=True), ForeignKey("agent_definitions.id", ondelete="SET NULL"), nullable=True)
+    user_uid = Column(String, nullable=True)
+    title = Column(String, nullable=False, default="New Session")
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class ChatMessage(Base):
+    __tablename__ = "chat_messages"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    session_id = Column(String, ForeignKey("chat_sessions.id", ondelete="CASCADE"), nullable=False, index=True)
+    org_id = Column(UUID(as_uuid=True), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)
+    role = Column(String, nullable=False)
+    content = Column(Text, nullable=False)
+    citations_json = Column(Text, nullable=True, default="[]")
+    run_id = Column(String, nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+
+class AgentRun(Base):
+    __tablename__ = "agent_runs"
+
+    id = Column(String, primary_key=True)
+    org_id = Column(UUID(as_uuid=True), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)
+    session_id = Column(String, nullable=True, index=True)
+    agent_id = Column(UUID(as_uuid=True), ForeignKey("agent_definitions.id", ondelete="SET NULL"), nullable=True)
+    task_id = Column(String, nullable=True)
+    user_uid = Column(String, nullable=True)
+    status = Column(String, nullable=False, default="running")
+    loop_mode = Column(String, nullable=False, default="react")
+    step_count = Column(Integer, nullable=False, default=0)
+    tool_call_count = Column(Integer, nullable=False, default=0)
+    latency_ms = Column(String, nullable=True)
+    root_hash = Column(String, nullable=True)
+    error_message = Column(Text, nullable=True)
+    started_at = Column(DateTime(timezone=True), server_default=func.now())
+    finished_at = Column(DateTime(timezone=True), nullable=True)
+
+
+class RunSpan(Base):
+    __tablename__ = "run_spans"
+
+    id = Column(String, primary_key=True)
+    run_id = Column(String, ForeignKey("agent_runs.id", ondelete="CASCADE"), nullable=False, index=True)
+    org_id = Column(UUID(as_uuid=True), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)
+    parent_span_id = Column(String, nullable=True)
+    seq = Column(Integer, nullable=False, default=0)
+    span_type = Column(String, nullable=False)
+    name = Column(String, nullable=False)
+    status = Column(String, nullable=False, default="ok")
+    input_json = Column(Text, nullable=True, default="{}")
+    output_json = Column(Text, nullable=True, default="{}")
+    metadata_json = Column(Text, nullable=True, default="{}")
+    latency_ms = Column(String, nullable=True)
+    prev_hash = Column(String, nullable=False)
+    span_hash = Column(String, nullable=False)
+    started_at = Column(DateTime(timezone=True), server_default=func.now())
+    finished_at = Column(DateTime(timezone=True), nullable=True)

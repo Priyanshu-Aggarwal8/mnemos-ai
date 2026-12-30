@@ -69,9 +69,71 @@ export interface AgentDefinition {
   provider?: string;
   model_name: string;
   base_url?: string | null;
+  graph_json?: string | null;
+  harness_config_json?: string | null;
   tool_ids?: string[];
   mcp_server_ids?: string[];
   created_at?: string;
+}
+
+export interface AgentSkill {
+  id: string;
+  name: string;
+  description: string;
+  trigger_keywords: string;
+  instructions_md: string;
+  enabled: boolean;
+  created_at?: string;
+}
+
+export interface AgentHook {
+  id: string;
+  name: string;
+  event: string;
+  hook_type: string;
+  config_json: string;
+  priority: number;
+  enabled: boolean;
+}
+
+export interface ChatSessionSummary {
+  id: string;
+  agent_id?: string | null;
+  title: string;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface AgentRunSummary {
+  id: string;
+  session_id?: string | null;
+  agent_id?: string | null;
+  status: string;
+  loop_mode: string;
+  step_count: number;
+  tool_call_count: number;
+  latency_ms?: number | null;
+  root_hash?: string | null;
+  error_message?: string | null;
+  started_at?: string;
+  finished_at?: string;
+}
+
+export interface RunSpanItem {
+  id: string;
+  run_id: string;
+  seq: number;
+  span_type: string;
+  name: string;
+  status: string;
+  input_json: string;
+  output_json: string;
+  metadata_json: string;
+  latency_ms: number;
+  prev_hash: string;
+  span_hash: string;
+  started_at?: string;
+  finished_at?: string;
 }
 
 export interface McpToolSpec {
@@ -234,7 +296,9 @@ export class ApiService {
     toolIds: string[] = [],
     mcpServerIds: string[] = [],
     provider: string = 'embedroute',
-    baseUrl?: string
+    baseUrl?: string,
+    graphJson?: string | null,
+    harnessConfigJson?: string | null
   ): Observable<AgentDefinition> {
     return this.http.post<AgentDefinition>(`${this.baseUrl}/agents`, {
       name,
@@ -243,6 +307,8 @@ export class ApiService {
       provider,
       model_name: modelName,
       base_url: baseUrl || null,
+      graph_json: graphJson ?? null,
+      harness_config_json: harnessConfigJson ?? '{}',
       tool_ids: toolIds,
       mcp_server_ids: mcpServerIds
     });
@@ -257,7 +323,9 @@ export class ApiService {
     toolIds: string[] = [],
     mcpServerIds: string[] = [],
     provider: string = 'embedroute',
-    baseUrl?: string
+    baseUrl?: string,
+    graphJson?: string | null,
+    harnessConfigJson?: string | null
   ): Observable<AgentDefinition> {
     return this.http.put<AgentDefinition>(`${this.baseUrl}/agents/${agentId}`, {
       name,
@@ -266,9 +334,63 @@ export class ApiService {
       provider,
       model_name: modelName,
       base_url: baseUrl || null,
+      graph_json: graphJson ?? null,
+      harness_config_json: harnessConfigJson ?? '{}',
       tool_ids: toolIds,
       mcp_server_ids: mcpServerIds
     });
+  }
+
+  // Persistent Chat Sessions
+  getSessions(): Observable<ChatSessionSummary[]> {
+    return this.http.get<ChatSessionSummary[]>(`${this.baseUrl}/sessions`);
+  }
+
+  getSession(sessionId: string): Observable<{ id: string; agent_id?: string | null; title: string; messages: any[] }> {
+    return this.http.get<{ id: string; agent_id?: string | null; title: string; messages: any[] }>(`${this.baseUrl}/sessions/${sessionId}`);
+  }
+
+  deleteSession(sessionId: string): Observable<any> {
+    return this.http.delete(`${this.baseUrl}/sessions/${sessionId}`);
+  }
+
+  // Runs & Hash-Chained Audit Spans
+  getRuns(status: string = ''): Observable<{ summary: any; runs: AgentRunSummary[] }> {
+    const q = status ? `?status=${encodeURIComponent(status)}` : '';
+    return this.http.get<{ summary: any; runs: AgentRunSummary[] }>(`${this.baseUrl}/runs${q}`);
+  }
+
+  getRunDetail(runId: string): Observable<{ run: AgentRunSummary; spans: RunSpanItem[]; integrity: any }> {
+    return this.http.get<{ run: AgentRunSummary; spans: RunSpanItem[]; integrity: any }>(`${this.baseUrl}/runs/${runId}`);
+  }
+
+  verifyRunChain(runId: string): Observable<any> {
+    return this.http.get<any>(`${this.baseUrl}/runs/${runId}/verify`);
+  }
+
+  // Progressive Skills & Lifecycle Hooks
+  getSkills(): Observable<AgentSkill[]> {
+    return this.http.get<AgentSkill[]>(`${this.baseUrl}/skills`);
+  }
+
+  createSkill(payload: Partial<AgentSkill>): Observable<AgentSkill> {
+    return this.http.post<AgentSkill>(`${this.baseUrl}/skills`, payload);
+  }
+
+  deleteSkill(skillId: string): Observable<any> {
+    return this.http.delete(`${this.baseUrl}/skills/${skillId}`);
+  }
+
+  getHooks(): Observable<AgentHook[]> {
+    return this.http.get<AgentHook[]>(`${this.baseUrl}/hooks`);
+  }
+
+  createHook(payload: Partial<AgentHook>): Observable<AgentHook> {
+    return this.http.post<AgentHook>(`${this.baseUrl}/hooks`, payload);
+  }
+
+  deleteHook(hookId: string): Observable<any> {
+    return this.http.delete(`${this.baseUrl}/hooks/${hookId}`);
   }
 
   // Governance & Accelerated Runtime

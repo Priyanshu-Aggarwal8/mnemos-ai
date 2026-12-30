@@ -2,154 +2,186 @@
   <div class="page-container">
     <header class="page-header">
       <div class="page-header__copy">
-        <span class="mono-tag"><span class="mono-dot" style="--dot-color: var(--sig-cyan);"></span>03 / Agent Orchestration</span>
+        <span class="mono-tag"><span class="mono-dot"></span>Unified Visual Builder</span>
         <h1 class="page-title">Agents Studio</h1>
-        <p class="page-subtitle">Define multi-provider agents, assign system prompts, and bind sandboxed tools or MCP servers.</p>
+        <p class="page-subtitle">Wire agents, progressive skills, sandbox tools, MCP servers, hooks, and loop guards on one canvas.</p>
       </div>
-      <a routerLink="/workspace" class="btn-ghost flex-shrink-0">← Back to Workspace</a>
+      <div class="flex items-center gap-2 flex-wrap">
+        <div class="ab-switch" role="tablist">
+          <button type="button" [class.is-on]="viewMode === 'canvas'" (click)="viewMode = 'canvas'">Canvas</button>
+          <button type="button" [class.is-on]="viewMode === 'roster'" (click)="viewMode = 'roster'">Roster ({{ savedAgents.length }})</button>
+        </div>
+        <button type="button" (click)="resetForm()" class="btn-secondary py-2 px-3">+ New</button>
+        <button type="button" (click)="saveAgent()" [disabled]="isSaving" class="btn-accent py-2 px-4">
+          {{ isSaving ? 'Saving…' : (isEditing ? 'Save Graph' : 'Create Agent') }}
+        </button>
+      </div>
     </header>
 
-    <div class="wb-grid-2">
-      <!-- LEFT: AGENT DEFINITION FORM -->
-      <section class="wb-panel space-y-5" [class.wb-panel--editing]="isEditing">
-        <div *ngIf="isEditing" class="edit-banner">
-          Editing agent: {{ agentName || 'Untitled' }}
+    <!-- SINGLE VISUAL BUILDER CANVAS -->
+    <div *ngIf="viewMode === 'canvas'" class="ab-layout">
+      <!-- LEFT PALETTE -->
+      <aside class="wb-panel ab-palette">
+        <div class="field-lbl mb-2">Add Node</div>
+        <div class="ab-palette__list">
+          <button *ngFor="let p of palette" type="button" class="ab-pal-btn" [attr.data-kind]="p.kind" (click)="addNode(p.kind)">
+            <span class="ab-pal-dot"></span>
+            <span class="min-w-0">
+              <strong>{{ p.label }}</strong>
+              <small>{{ p.sub }}</small>
+            </span>
+          </button>
         </div>
 
-        <div class="wb-panel__head">
-          <div>
-            <span class="mono-tag"><span class="mono-dot" style="--dot-color: var(--sig-amber);"></span>Definition</span>
-            <h2 class="wb-panel__title">{{ isEditing ? 'Update Agent' : 'Create Agent' }}</h2>
-            <p class="wb-panel__desc">Each agent selects its own LLM provider, model, tools, and MCP bindings.</p>
+        <div class="ab-palette__actions">
+          <button type="button" (click)="autoLayout()" class="btn-secondary w-full py-1.5 text-xs">Auto-Layout</button>
+          <button type="button" (click)="initDefaultGraph()" class="btn-ghost w-full py-1.5 text-xs justify-center">Reset Graph</button>
+        </div>
+      </aside>
+
+      <!-- CENTER INTERACTIVE SVG BÉZIER CANVAS -->
+      <section class="ab-canvas-wrap" (click)="connectingFromId = null">
+        <div class="ab-canvas-hint" *ngIf="connectingFromId">Click any target node's left port to connect wire…</div>
+        <div class="ab-canvas">
+          <svg class="ab-edges" aria-hidden="true">
+            <path *ngFor="let e of edges"
+                  [attr.d]="edgePath(e)"
+                  class="ab-edge"
+                  (click)="removeEdge(e.id)" />
+          </svg>
+
+          <div *ngFor="let node of nodes"
+               class="g-node"
+               [attr.data-kind]="node.kind"
+               [class.is-sel]="selectedNodeId === node.id"
+               [style.left.px]="node.x"
+               [style.top.px]="node.y"
+               (mousedown)="startDrag(node, $event)">
+            <button *ngIf="node.kind !== 'trigger'" type="button" class="g-port g-port--in" title="Connect input" (click)="finishConnect(node.id, $event)"></button>
+            <div class="g-node__top">
+              <span class="g-node__kind">{{ node.kind }}</span>
+              <button *ngIf="node.kind !== 'trigger'" type="button" class="g-del" title="Remove node" (click)="removeNode(node.id)">×</button>
+            </div>
+            <div class="g-node__title truncate">{{ node.label }}</div>
+            <div class="g-node__sub truncate">{{ node.sub }}</div>
+            <button type="button" class="g-port g-port--out" [class.is-armed]="connectingFromId === node.id" title="Connect output" (click)="startConnect(node.id, $event)"></button>
           </div>
         </div>
+      </section>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label class="field-lbl">Agent Name</label>
-            <input type="text" [(ngModel)]="agentName" placeholder="e.g., Research Assistant" class="input-field" />
-          </div>
-          <div>
-            <label class="field-lbl">Agent Purpose</label>
-            <input type="text" [(ngModel)]="agentPurpose" placeholder="e.g., Summarize internal documents" class="input-field" />
-          </div>
+      <!-- RIGHT INSPECTOR & HARNESS CONFIG -->
+      <aside class="wb-panel ab-inspector space-y-4">
+        <div class="flex items-center justify-between gap-2 pb-2 border-b border-theme">
+          <span class="mono-tag"><span class="mono-dot"></span>Inspector</span>
+          <a routerLink="/runs" class="text-xs link-accent font-mono">View Runs →</a>
         </div>
 
         <div>
-          <label class="field-lbl">System Prompt</label>
-          <textarea [(ngModel)]="systemPrompt" rows="7" class="textarea-field"></textarea>
+          <label class="field-lbl">Agent Name</label>
+          <input type="text" [(ngModel)]="agentName" (ngModelChange)="syncCoreNodeLabels()" placeholder="e.g., Research Analyst…" class="input-field" />
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+          <label class="field-lbl">Purpose</label>
+          <input type="text" [(ngModel)]="agentPurpose" placeholder="What does this agent handle?" class="input-field" />
+        </div>
+
+        <div class="grid grid-cols-1 gap-3">
           <div>
-            <label class="field-lbl">LLM Provider</label>
-            <select [(ngModel)]="provider" (ngModelChange)="onProviderChange()" class="select-field">
+            <label class="field-lbl">Open-Source Provider</label>
+            <select [(ngModel)]="provider" (ngModelChange)="onProviderChange()" class="select-field text-sm">
               <option *ngFor="let p of providerOptions" [value]="p.id">{{ p.label }}</option>
             </select>
           </div>
           <div>
-            <label class="field-lbl">Model Name</label>
-            <select [(ngModel)]="modelName" class="select-field">
+            <label class="field-lbl">Model</label>
+            <select [(ngModel)]="modelName" (ngModelChange)="syncCoreNodeLabels()" class="select-field text-sm">
               <option *ngFor="let m of modelOptions" [value]="m">{{ m }}</option>
             </select>
           </div>
         </div>
 
-        <div *ngIf="provider === 'openai_compatible' || provider === 'ollama' || provider === 'embedroute'">
-          <label class="field-lbl">Custom Base URL (optional)</label>
-          <input type="url" [(ngModel)]="baseUrl" placeholder="Leave blank to use server default" class="input-field font-mono text-sm" />
+        <div>
+          <label class="field-lbl">System Prompt</label>
+          <textarea [(ngModel)]="systemPrompt" rows="4" class="textarea-field text-xs"></textarea>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label class="field-lbl">Bound Tools ({{ selectedToolIds.length }})</label>
-            <div *ngIf="availableTools.length === 0" class="info-tile text-xs muted font-mono">
-              No tools yet. <a routerLink="/tools/create" class="link-accent">Create a tool</a>.
+        <!-- Harness Loop Guard Controls -->
+        <div class="ab-section">
+          <div class="field-lbl">Harness Loop Guard</div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="text-[0.65rem] muted font-mono">Mode</label>
+              <select [(ngModel)]="loopMode" (ngModelChange)="syncCoreNodeLabels()" class="select-field text-xs py-1.5">
+                <option value="react">react</option>
+                <option value="plan_execute">plan_execute</option>
+                <option value="reflect">reflect</option>
+              </select>
             </div>
-            <div *ngIf="availableTools.length > 0" class="tool-picker space-y-2">
-              <label *ngFor="let tool of availableTools"
-                     class="tool-picker__item"
-                     [class.tool-picker__item--selected]="isToolSelected(tool.id)">
-                <input type="checkbox"
-                       [checked]="isToolSelected(tool.id)"
-                       (change)="toggleTool(tool.id)"
-                       class="tool-picker__checkbox" />
-                <div class="min-w-0">
-                  <div class="text-xs font-mono font-semibold text-default truncate">{{ tool.name }}</div>
-                  <div class="text-xs muted truncate">{{ tool.description }}</div>
-                </div>
-              </label>
+            <div>
+              <label class="text-[0.65rem] muted font-mono">Max Steps</label>
+              <input type="number" min="1" max="30" [(ngModel)]="maxIterations" (ngModelChange)="syncCoreNodeLabels()" class="input-field text-xs py-1.5" />
             </div>
-          </div>
-
-          <div>
-            <label class="field-lbl">Bound MCP Servers ({{ selectedMcpServerIds.length }})</label>
-            <div *ngIf="availableMcpServers.length === 0" class="info-tile text-xs muted font-mono">
-              No MCP servers yet. <a routerLink="/mcp" class="link-accent">Discover MCP servers</a>.
+            <div>
+              <label class="text-[0.65rem] muted font-mono">Max Tools</label>
+              <input type="number" min="0" max="50" [(ngModel)]="maxToolCalls" class="input-field text-xs py-1.5" />
             </div>
-            <div *ngIf="availableMcpServers.length > 0" class="tool-picker space-y-2">
-              <label *ngFor="let server of availableMcpServers"
-                     class="tool-picker__item"
-                     [class.tool-picker__item--selected]="isMcpSelected(server.id)">
-                <input type="checkbox"
-                       [checked]="isMcpSelected(server.id)"
-                       (change)="toggleMcpServer(server.id)"
-                       class="tool-picker__checkbox" />
-                <div class="min-w-0">
-                  <div class="text-xs font-mono font-semibold text-default truncate">{{ server.name }}</div>
-                  <div class="text-xs muted truncate">{{ server.discovered_tools.length }} tool(s) · {{ server.status }}</div>
-                </div>
-              </label>
+            <div>
+              <label class="text-[0.65rem] muted font-mono">Doom Threshold</label>
+              <input type="number" min="2" max="10" [(ngModel)]="doomLoopThreshold" class="input-field text-xs py-1.5" />
             </div>
           </div>
         </div>
 
-        <div class="flex gap-3 pt-1">
-          <button (click)="saveAgent()"
-                  [disabled]="!agentName.trim() || !agentPurpose.trim() || !systemPrompt.trim() || isSaving"
-                  class="flex-1 py-2.5 px-4 btn-accent disabled:opacity-40">
-            {{ isSaving ? 'Saving...' : (isEditing ? 'Update Agent' : 'Create Agent') }}
-          </button>
-          <button *ngIf="isEditing" (click)="resetForm()" class="btn-ghost py-2.5">Cancel</button>
-        </div>
-      </section>
-
-      <!-- RIGHT: SAVED AGENTS ROSTER (sticky to eliminate dead space while scrolling form) -->
-      <section class="wb-panel wb-sticky">
-        <div class="wb-panel__head">
-          <div>
-            <span class="mono-tag"><span class="mono-dot" style="--dot-color: var(--sig-green);"></span>Active Roster</span>
-            <h2 class="wb-panel__title">Organization Agents ({{ savedAgents.length }})</h2>
-            <p class="wb-panel__desc">Agents ready to execute inside the workspace console.</p>
+        <!-- Attach Tools -->
+        <div class="ab-section">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="field-lbl mb-0">Tools ({{ selectedToolIds.length }})</span>
+            <a routerLink="/tools/create" class="text-[0.68rem] link-accent font-mono">Manage</a>
           </div>
+          <div *ngIf="availableTools.length === 0" class="text-xs muted font-mono">No tools created.</div>
+          <label *ngFor="let tool of availableTools" class="ab-check">
+            <input type="checkbox" [checked]="isToolSelected(tool.id)" (change)="toggleTool(tool.id)" />
+            <span class="truncate">{{ tool.name }}</span>
+          </label>
         </div>
 
-        <div *ngIf="savedAgents.length === 0" class="info-tile text-xs muted font-mono">
-          No agents defined yet. Create your first agent on the left.
-        </div>
-
-        <div *ngIf="savedAgents.length > 0" class="space-y-3">
-          <div *ngFor="let agent of savedAgents"
-               class="info-tile"
-               [class.info-tile--active]="isEditing && editingAgentId === agent.id">
-            <div class="flex items-start justify-between gap-4 flex-wrap">
-              <div class="min-w-0 flex-1">
-                <div class="info-tile__value">{{ agent.name }}</div>
-                <div class="info-tile__meta">{{ agent.purpose }}</div>
-                <div class="flex flex-wrap gap-1.5 mt-2">
-                  <span class="agent-chip">{{ agent.provider || 'embedroute' }}</span>
-                  <span class="agent-chip">{{ agent.model_name }}</span>
-                  <span class="agent-chip">Tools: {{ boundToolNames(agent) }}</span>
-                </div>
-              </div>
-              <div class="flex gap-2 flex-shrink-0">
-                <button (click)="editAgent(agent)" class="px-3 py-1.5 btn-secondary">Edit</button>
-                <button (click)="deleteAgent(agent.id)" class="px-3 py-1.5 btn-danger">Delete</button>
-              </div>
-            </div>
+        <!-- Attach MCP Servers -->
+        <div class="ab-section">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="field-lbl mb-0">MCP ({{ selectedMcpServerIds.length }})</span>
+            <a routerLink="/mcp" class="text-[0.68rem] link-accent font-mono">Discover</a>
           </div>
+          <div *ngIf="availableMcpServers.length === 0" class="text-xs muted font-mono">No MCP servers registered.</div>
+          <label *ngFor="let server of availableMcpServers" class="ab-check">
+            <input type="checkbox" [checked]="isMcpSelected(server.id)" (change)="toggleMcpServer(server.id)" />
+            <span class="truncate">{{ server.name }}</span>
+          </label>
         </div>
-      </section>
+
+        <p class="text-[0.68rem] muted font-mono">
+          Active org skills: {{ availableSkills.length }} · hooks: {{ availableHooks.length }}
+        </p>
+      </aside>
     </div>
+
+    <!-- COMPACT ROSTER TAB -->
+    <section *ngIf="viewMode === 'roster'" class="wb-panel">
+      <div *ngIf="savedAgents.length === 0" class="text-sm muted font-mono py-8 text-center">No agents defined yet.</div>
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3" *ngIf="savedAgents.length > 0">
+        <div *ngFor="let agent of savedAgents" class="info-tile space-y-2">
+          <div class="info-tile__value">{{ agent.name }}</div>
+          <div class="info-tile__meta line-clamp-2">{{ agent.purpose }}</div>
+          <div class="flex flex-wrap gap-1.5">
+            <span class="agent-chip">{{ agent.provider || 'embedroute' }}</span>
+            <span class="agent-chip">{{ agent.model_name }}</span>
+          </div>
+          <div class="flex gap-2 pt-1">
+            <button type="button" (click)="editAgent(agent)" class="btn-accent py-1 px-3 text-xs">Open on Canvas</button>
+            <button type="button" (click)="deleteAgent(agent.id)" class="btn-danger py-1 px-3 text-xs">Delete</button>
+          </div>
+        </div>
+      </div>
+    </section>
   </div>
 </div>

@@ -1,0 +1,118 @@
+<div class="page-shell">
+  <div class="page-container">
+    <header class="page-header">
+      <div class="page-header__copy">
+        <span class="mono-tag"><span class="mono-dot"></span>Observability &amp; Audit Chain</span>
+        <h1 class="page-title">Runs &amp; Traces</h1>
+        <p class="page-subtitle">Inspect every hook, progressive skill load, RAG lookup, LLM call, tool execution, and SHA-256 hash-chained span.</p>
+      </div>
+      <div class="flex items-center gap-2 flex-shrink-0">
+        <button type="button" (click)="loadRuns()" class="btn-secondary py-2 px-3">Refresh</button>
+        <a routerLink="/workspace" class="btn-ghost">← Workspace</a>
+      </div>
+    </header>
+
+    <div class="wb-stats">
+      <div class="wb-stat"><span class="wb-stat__lbl">Total Runs</span><span class="wb-stat__val">{{ summary.total }}</span></div>
+      <div class="wb-stat"><span class="wb-stat__lbl">Completed</span><span class="wb-stat__val" style="color: var(--success);">{{ summary.completed }}</span></div>
+      <div class="wb-stat"><span class="wb-stat__lbl">Halted (Loop/Hook)</span><span class="wb-stat__val" style="color: var(--warning);">{{ summary.halted }}</span></div>
+      <div class="wb-stat"><span class="wb-stat__lbl">Failed</span><span class="wb-stat__val" style="color: var(--danger);">{{ summary.failed }}</span></div>
+      <div class="wb-stat"><span class="wb-stat__lbl">Avg Latency</span><span class="wb-stat__val">{{ summary.avg_latency_ms }} ms</span></div>
+    </div>
+
+    <div class="runs-layout">
+      <!-- LEFT: RUN LIST -->
+      <section class="wb-panel runs-list-panel">
+        <div class="wb-panel__head flex-col items-start gap-2.5">
+          <h2 class="wb-panel__title">Execution History</h2>
+          <div class="runs-filters">
+            <button *ngFor="let f of ['', 'completed', 'halted', 'failed']"
+                    type="button"
+                    class="runs-chip"
+                    [class.is-on]="statusFilter === f"
+                    (click)="setFilter(f)">
+              {{ f || 'All' }}
+            </button>
+          </div>
+        </div>
+
+        <div *ngIf="loading && runs.length === 0" class="runs-empty">Loading runs…</div>
+        <div *ngIf="!loading && runs.length === 0" class="runs-empty">
+          No harness runs recorded yet. Send a prompt in <a routerLink="/workspace" class="link-accent">Workspace</a> to generate a traceable audit chain.
+        </div>
+
+        <div class="runs-list" *ngIf="runs.length > 0">
+          <button *ngFor="let r of runs"
+                  type="button"
+                  class="run-row"
+                  [class.is-active]="selectedRun?.id === r.id"
+                  (click)="selectRun(r.id)">
+            <div class="run-row__top">
+              <span class="run-pill" [attr.data-st]="r.status">{{ r.status }}</span>
+              <span class="font-mono text-xs muted">{{ r.loop_mode }}</span>
+              <span class="font-mono text-xs muted ml-auto">{{ r.latency_ms ? r.latency_ms + ' ms' : '—' }}</span>
+            </div>
+            <div class="run-row__id font-mono">{{ r.id.slice(0, 12) }} · {{ r.step_count }} step(s) · {{ r.tool_call_count }} tool(s)</div>
+            <div class="run-row__hash font-mono">root: {{ shortHash(r.root_hash) }}</div>
+          </button>
+        </div>
+      </section>
+
+      <!-- RIGHT: SPAN WATERFALL & HASH-CHAIN VERIFIER -->
+      <section class="wb-panel">
+        <div *ngIf="!selectedRun" class="runs-empty">Select a run to inspect its span waterfall and verify cryptographic integrity.</div>
+
+        <ng-container *ngIf="selectedRun">
+          <div class="wb-panel__head">
+            <div class="min-w-0">
+              <div class="flex items-center gap-2 flex-wrap">
+                <h2 class="wb-panel__title">Run {{ selectedRun.id.slice(0, 8) }}</h2>
+                <span class="run-pill" [attr.data-st]="selectedRun.status">{{ selectedRun.status }}</span>
+                <span *ngIf="integrity" class="run-pill" [attr.data-st]="integrity.valid ? 'verified' : 'tampered'">
+                  {{ integrity.valid ? 'CHAIN VERIFIED (' + integrity.verified_spans + ')' : 'TAMPERED AT #' + integrity.broken_at_seq }}
+                </span>
+              </div>
+              <p class="wb-panel__desc font-mono text-xs truncate">root_hash: {{ selectedRun.root_hash || '—' }}</p>
+            </div>
+            <button type="button" (click)="verifySelected()" [disabled]="verifying" class="btn-accent py-1.5 px-3 text-xs flex-shrink-0">
+              {{ verifying ? 'Verifying…' : 'Verify Chain' }}
+            </button>
+          </div>
+
+          <div *ngIf="selectedRun.error_message" class="error-box mb-4">{{ selectedRun.error_message }}</div>
+
+          <div class="span-list">
+            <article *ngFor="let sp of spans" class="span-item" [class.is-open]="expandedSpanId === sp.id">
+              <button type="button" class="span-row" (click)="toggleSpan(sp.id)">
+                <span class="span-seq">#{{ sp.seq }}</span>
+                <span class="span-type" [attr.data-type]="sp.span_type">{{ sp.span_type }}</span>
+                <span class="span-name truncate">{{ sp.name }}</span>
+                <span class="span-bar-wrap">
+                  <span class="span-bar" [style.width.%]="latencyWidth(sp.latency_ms)"></span>
+                </span>
+                <span class="span-ms">{{ sp.latency_ms }} ms</span>
+              </button>
+
+              <div *ngIf="expandedSpanId === sp.id" class="span-detail">
+                <div class="span-hashes">
+                  <div><span>prev_hash</span><code>{{ sp.prev_hash }}</code></div>
+                  <div><span>span_hash</span><code>{{ sp.span_hash }}</code></div>
+                </div>
+                <div class="span-io">
+                  <div>
+                    <div class="field-lbl">Input</div>
+                    <pre><code>{{ sp.input_json }}</code></pre>
+                  </div>
+                  <div>
+                    <div class="field-lbl">Output</div>
+                    <pre><code>{{ sp.output_json }}</code></pre>
+                  </div>
+                </div>
+              </div>
+            </article>
+          </div>
+        </ng-container>
+      </section>
+    </div>
+  </div>
+</div>
