@@ -4,36 +4,29 @@
           class="app-header z-20 flex-shrink-0"
           [class.app-header--landing]="isLandingPage$ | async">
     <div class="app-header__inner">
-      <div class="flex items-center gap-3 min-w-0">
+      <!-- LEFT: Brand -->
+      <div class="app-header__left">
         <a routerLink="/landing" class="no-underline flex-shrink-0">
           <app-brand-mark size="sm" variant="full"></app-brand-mark>
         </a>
-        <span class="app-header__version hidden sm:inline">2.0.0</span>
+        <span class="app-header__version hidden sm:inline">v2.0</span>
       </div>
 
-      <nav class="app-header__menu" aria-label="Primary navigation">
+      <!-- CENTER: Sleek Segmented Pill Navigation Rail -->
+      <nav class="app-header__rail hidden sm:flex" aria-label="Primary navigation">
         <a routerLink="/workspace"
            routerLinkActive="is-active"
            [routerLinkActiveOptions]="{ exact: true }"
-           class="app-header__nav app-header__nav--sm">
-          <span class="app-header__nav-label">Workspace</span>
-        </a>
-        <a routerLink="/mcp" routerLinkActive="is-active" class="app-header__nav app-header__nav--sm">
-          <span class="app-header__nav-label">MCP</span>
-        </a>
-        <a routerLink="/tools/create" routerLinkActive="is-active" class="app-header__nav app-header__nav--sm">
-          <span class="app-header__nav-label">Tools</span>
-        </a>
-        <a routerLink="/agents/create" routerLinkActive="is-active" class="app-header__nav app-header__nav--md">
-          <span class="app-header__nav-label">Agents</span>
-        </a>
-        <a routerLink="/runs" routerLinkActive="is-active" class="app-header__nav app-header__nav--md">
-          <span class="app-header__nav-label">Runs</span>
-        </a>
-        <a routerLink="/settings" routerLinkActive="is-active" class="app-header__nav app-header__nav--sm">
-          <span class="app-header__nav-label">Settings</span>
-        </a>
+           class="app-header__nav">Workspace</a>
+        <a routerLink="/mcp" routerLinkActive="is-active" class="app-header__nav">MCP</a>
+        <a routerLink="/tools/create" routerLinkActive="is-active" class="app-header__nav">Tools</a>
+        <a routerLink="/agents/create" routerLinkActive="is-active" class="app-header__nav">Agents</a>
+        <a routerLink="/runs" routerLinkActive="is-active" class="app-header__nav">Runs</a>
+        <a routerLink="/settings" routerLinkActive="is-active" class="app-header__nav">Settings</a>
+      </nav>
 
+      <!-- RIGHT: Actions (theme toggle hidden on /landing) -->
+      <div class="app-header__right">
         <ng-container *ngIf="(isLandingPage$ | async) && !(isLoggedIn$ | async); else appActions">
           <button type="button" (click)="goToLogin()" class="ui-primary app-header__cta">
             Sign In
@@ -41,14 +34,19 @@
         </ng-container>
 
         <ng-template #appActions>
-          <button type="button" (click)="toggleDarkMode()" [attr.aria-label]="darkMode ? 'Switch to light mode' : 'Switch to dark mode'" title="Toggle theme" class="app-header__icon-btn">
-            <svg *ngIf="!darkMode" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor"><path d="M10 2a1 1 0 011 1v1a1 1 0 11-2 0V3a1 1 0 011-1zM4.22 5.47a1 1 0 011.42 0L6.8 6.6a1 1 0 11-1.42 1.42L4.22 6.9a1 1 0 010-1.42zM2 10a1 1 0 011-1h1a1 1 0 110 2H3a1 1 0 01-1-1zm13 0a1 1 0 011-1h1a1 1 0 110 2h-1a1 1 0 01-1-1zM4.22 14.53a1 1 0 010-1.42l1.16-1.16a1 1 0 111.42 1.42l-1.16 1.16a1 1 0 01-1.42 0zM10 16a1 1 0 011 1v1a1 1 0 11-2 0v-1a1 1 0 011-1zM14.78 14.53a1 1 0 011.42 0l1.16 1.16a1 1 0 11-1.42 1.42l-1.16-1.16a1 1 0 010-1.42z"/></svg>
-            <svg *ngIf="darkMode" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor"><path d="M17.293 13.293A8 8 0 116.707 2.707a7 7 0 0010.586 10.586z"/></svg>
+          <button *ngIf="!(isLandingPage$ | async)"
+                  type="button"
+                  (click)="toggleDarkMode()"
+                  [attr.aria-label]="darkMode ? 'Switch to light mode' : 'Switch to dark mode'"
+                  title="Toggle theme"
+                  class="app-header__icon-btn">
+            <svg *ngIf="!darkMode" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+            <svg *ngIf="darkMode" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
           </button>
 
           <div class="relative">
             <button type="button" (click)="showProfileDropdown = !showProfileDropdown" class="app-header__icon-btn" aria-label="Account menu" title="Account">
-              <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-4 5-6 8-6s6.5 2 8 6"/></svg>
+              <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-4 5-6 8-6s6.5 2 8 6"/></svg>
             </button>
             <div *ngIf="showProfileDropdown" class="absolute right-0 mt-2 w-40 card p-1.5 z-30">
               <button type="button" (click)="openProfile()" class="dropdown-item">Profile</button>
@@ -61,10 +59,10 @@
           </a>
 
           <button type="button" (click)="mobileMenuOpen = !mobileMenuOpen" class="app-header__icon-btn app-header__menu-btn" aria-label="Toggle navigation">
-            <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="7" x2="21" y2="7"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="17" x2="21" y2="17"/></svg>
+            <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="7" x2="21" y2="7"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="17" x2="21" y2="17"/></svg>
           </button>
         </ng-template>
-      </nav>
+      </div>
     </div>
 
     <div *ngIf="mobileMenuOpen" class="app-header__mobile">
