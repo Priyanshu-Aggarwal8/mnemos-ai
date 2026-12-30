@@ -178,10 +178,24 @@
           <div class="flex flex-col gap-4">
             <div>
               <label class="block text-sm font-semibold text-default mb-2">AI Provider</label>
-              <select [(ngModel)]="provider" class="select-field text-sm cursor-not-allowed opacity-80" disabled>
-                <option value="google">Google Gemini API</option>
+              <select [(ngModel)]="provider" class="select-field text-sm">
+                <option *ngFor="let p of keyProviders" [value]="p.id">{{ p.label }}</option>
               </select>
-              <p class="text-xs muted mt-2">Get your key from <a href="https://ai.google.dev" target="_blank" rel="noopener" class="link-accent">ai.google.dev</a></p>
+              <p class="text-xs muted mt-2">
+                Gemini keys: <a href="https://ai.google.dev" target="_blank" rel="noopener" class="link-accent">ai.google.dev</a>
+                • NVIDIA NIM free dev keys: <a href="https://build.nvidia.com/settings" target="_blank" rel="noopener" class="link-accent">build.nvidia.com</a>
+              </p>
+            </div>
+
+            <div *ngIf="embedrouteStatus" class="info-tile">
+              <div class="info-tile__label">Accelerated Runtime (EmbedRoute / Zero-CUDA)</div>
+              <div class="info-tile__value text-sm">
+                Status: {{ embedrouteStatus.status }}
+                <span *ngIf="embedrouteStatus.url" class="muted font-mono ml-2">{{ embedrouteStatus.url }}</span>
+              </div>
+              <div *ngIf="embedrouteStatus.models?.length" class="text-xs muted mt-1">
+                Loaded models: {{ embedrouteStatus.models.join(', ') }}
+              </div>
             </div>
 
             <div>

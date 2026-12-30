@@ -16,6 +16,8 @@ export class CreateAgentComponent implements OnInit {
   agentName = '';
   agentPurpose = '';
   systemPrompt = 'You are a helpful enterprise AI assistant. Use tools and documents when relevant.';
+  provider = 'google';
+  baseUrl = '';
   modelName = 'gemini-2.5-flash';
   selectedToolIds: string[] = [];
   selectedMcpServerIds: string[] = [];
@@ -26,12 +28,37 @@ export class CreateAgentComponent implements OnInit {
   availableTools: CustomTool[] = [];
   availableMcpServers: McpServer[] = [];
 
-  readonly modelOptions = [
-    'gemini-2.5-flash',
-    'gemini-2.0-flash',
-    'gemini-1.5-pro',
-    'gemini-1.5-flash'
+  readonly providerOptions = [
+    { id: 'google', label: 'Google Gemini (BYOK)' },
+    { id: 'nvidia', label: 'NVIDIA NIM (free dev tier)' },
+    { id: 'embedroute', label: 'EmbedRoute Local GPU (zero CUDA)' },
+    { id: 'ollama', label: 'Ollama Local' },
+    { id: 'openai_compatible', label: 'Custom OpenAI-Compatible' }
   ];
+
+  readonly modelsByProvider: Record<string, string[]> = {
+    google: ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-pro', 'gemini-1.5-flash'],
+    nvidia: [
+      'meta/llama-3.1-8b-instruct',
+      'meta/llama-3.3-70b-instruct',
+      'nvidia/nemotron-mini-4b-instruct',
+      'nvidia/llama-3.1-nemotron-70b-instruct'
+    ],
+    embedroute: ['Qwen2.5-0.5B-Instruct'],
+    ollama: ['qwen2.5:1.5b', 'llama3.2:1b', 'llama3.2:3b'],
+    openai_compatible: ['default']
+  };
+
+  get modelOptions(): string[] {
+    return this.modelsByProvider[this.provider] || ['default'];
+  }
+
+  onProviderChange(): void {
+    const options = this.modelOptions;
+    if (options.length > 0 && !options.includes(this.modelName)) {
+      this.modelName = options[0];
+    }
+  }
 
   constructor(private api: ApiService, private toast: ToastService) {}
 
@@ -92,6 +119,8 @@ export class CreateAgentComponent implements OnInit {
     this.agentName = '';
     this.agentPurpose = '';
     this.systemPrompt = 'You are a helpful enterprise AI assistant. Use tools and documents when relevant.';
+    this.provider = 'google';
+    this.baseUrl = '';
     this.modelName = 'gemini-2.5-flash';
     this.selectedToolIds = [];
     this.selectedMcpServerIds = [];
@@ -103,6 +132,8 @@ export class CreateAgentComponent implements OnInit {
     this.agentName = agent.name;
     this.agentPurpose = agent.purpose;
     this.systemPrompt = agent.system_prompt;
+    this.provider = agent.provider || 'google';
+    this.baseUrl = agent.base_url || '';
     this.modelName = agent.model_name;
     this.selectedToolIds = [...(agent.tool_ids || [])];
     this.selectedMcpServerIds = [...(agent.mcp_server_ids || [])];
@@ -129,7 +160,9 @@ export class CreateAgentComponent implements OnInit {
         this.systemPrompt,
         this.modelName,
         this.selectedToolIds,
-        this.selectedMcpServerIds
+        this.selectedMcpServerIds,
+        this.provider,
+        this.baseUrl.trim() || undefined
       ).subscribe({
         next: (agent) => {
           this.toast.push(`Agent '${agent.name}' updated`, 'success');
@@ -147,7 +180,9 @@ export class CreateAgentComponent implements OnInit {
         this.systemPrompt,
         this.modelName,
         this.selectedToolIds,
-        this.selectedMcpServerIds
+        this.selectedMcpServerIds,
+        this.provider,
+        this.baseUrl.trim() || undefined
       ).subscribe({
         next: (agent) => {
           this.toast.push(`Agent '${agent.name}' created`, 'success');

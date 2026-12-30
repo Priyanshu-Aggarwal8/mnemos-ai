@@ -17,6 +17,7 @@ export class CreateToolsComponent implements OnInit {
   toolName = '';
   toolDescription = '';
   toolCode = 'def run(input_string: str) -> str:\n    """Your custom logic here"""\n    return f"Processed: {input_string}"';
+  toolRuntime: 'cpu_sandbox' | 'gpu_worker' = 'cpu_sandbox';
   sandboxTestInput = 'sandbox-test';
   isSaving = false;
   isSandboxTesting = false;
@@ -176,6 +177,7 @@ export class CreateToolsComponent implements OnInit {
     this.toolName = '';
     this.toolDescription = '';
     this.toolCode = 'def run(input_string: str) -> str:\n    """Your custom logic here"""\n    return f"Processed: {input_string}"';
+    this.toolRuntime = 'cpu_sandbox';
     this.sandboxPassed = false;
     this.sandboxReport = null;
   }
@@ -193,6 +195,7 @@ export class CreateToolsComponent implements OnInit {
     this.toolName = tool.name;
     this.toolDescription = tool.description;
     this.toolCode = tool.python_code;
+    this.toolRuntime = tool.runtime || 'cpu_sandbox';
     this.sandboxPassed = tool.sandbox_status === 'passed';
     this.sandboxReport = null;
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -220,7 +223,8 @@ export class CreateToolsComponent implements OnInit {
         this.toolName,
         this.toolDescription,
         this.toolCode,
-        this.sandboxTestInput
+        this.sandboxTestInput,
+        this.toolRuntime
       ).subscribe({
         next: (tool) => {
           this.toast.push(`Tool '${tool.name}' updated`, 'success');
@@ -237,7 +241,8 @@ export class CreateToolsComponent implements OnInit {
         this.toolName,
         this.toolDescription,
         this.toolCode,
-        this.sandboxTestInput
+        this.sandboxTestInput,
+        this.toolRuntime
       ).subscribe({
         next: (tool) => {
           this.toast.push(`Tool '${tool.name}' created`, 'success');

@@ -38,6 +38,14 @@
       </div>
 
       <div>
+        <label class="block text-sm font-semibold text-default mb-2">Execution Runtime</label>
+        <select [(ngModel)]="toolRuntime" class="select-field">
+          <option value="cpu_sandbox">CPU Sandbox (isolated Python subprocess)</option>
+          <option value="gpu_worker">GPU Queue Worker (dedicated concurrency=1 queue)</option>
+        </select>
+      </div>
+
+      <div>
         <label class="block text-sm font-semibold text-default mb-2">Sandbox test input</label>
         <input type="text" [(ngModel)]="sandboxTestInput" class="input-field" placeholder="Sample input for sandbox test" />
       </div>
@@ -91,6 +99,7 @@
               <span class="sandbox-badge" [class.sandbox-badge--fail]="tool.sandbox_status !== 'passed'">
                 {{ tool.sandbox_status === 'passed' ? 'Verified' : 'Unverified' }}
               </span>
+              <span class="sandbox-badge">{{ tool.runtime === 'gpu_worker' ? 'GPU queue' : 'CPU sandbox' }}</span>
             </div>
             <div class="info-tile__meta">{{ tool.description }}</div>
             <div *ngIf="tool.requires_approval" class="info-tile__meta mt-1">Human approval required at runtime</div>

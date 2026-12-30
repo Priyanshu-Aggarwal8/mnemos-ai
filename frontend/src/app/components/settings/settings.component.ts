@@ -45,6 +45,12 @@ export class SettingsComponent implements OnInit, OnDestroy {
 
   selectedOrgId = '';
   provider = 'google';
+  readonly keyProviders = [
+    { id: 'google', label: 'Google Gemini API (BYOK)' },
+    { id: 'nvidia', label: 'NVIDIA NIM API (build.nvidia.com free dev tier)' },
+    { id: 'openai_compatible', label: 'OpenAI-Compatible Endpoint Key' }
+  ];
+  embedrouteStatus: any = null;
   rawApiKey = '';
   isAddingKey = false;
   keySuccessMessage = '';
@@ -192,6 +198,11 @@ export class SettingsComponent implements OnInit, OnDestroy {
     this.api.getSecrets(this.selectedOrgId).subscribe({
       next: (secrets) => this.currentSecrets = secrets,
       error: (err) => console.error('Failed to load secrets', err)
+    });
+
+    this.api.getProviders().subscribe({
+      next: (res) => this.embedrouteStatus = res?.embedroute || null,
+      error: () => this.embedrouteStatus = null
     });
   }
 

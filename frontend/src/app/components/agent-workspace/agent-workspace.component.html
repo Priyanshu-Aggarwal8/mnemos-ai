@@ -137,6 +137,11 @@
                  }" [ngStyle]="msg.role === 'agent' ? {'border':'1px solid var(--card-contrast)'} : {}">
               <span [class.animate-pulse]="msg.isStreaming" [innerHTML]="renderMessage(msg.content, msg.isStreaming)"></span>
             </div>
+            <div *ngIf="msg.citations?.length" class="flex flex-wrap gap-1 mt-1">
+              <span *ngFor="let cite of msg.citations" class="text-xs px-2 py-0.5 rounded card muted">
+                {{ cite.filename }} ({{ cite.score }})
+              </span>
+            </div>
           </div>
 
           <div *ngIf="msg.role === 'user'" class="w-8 h-8 rounded-full avatar-user flex-shrink-0">

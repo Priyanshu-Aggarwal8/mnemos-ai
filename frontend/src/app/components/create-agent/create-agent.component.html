@@ -28,11 +28,25 @@
         <textarea [(ngModel)]="systemPrompt" rows="6" class="textarea-field" style="font-family: inherit;"></textarea>
       </div>
 
-      <div>
-        <label class="block text-sm font-semibold text-default mb-2">Model Name</label>
-        <select [(ngModel)]="modelName" class="select-field">
-          <option *ngFor="let m of modelOptions" [value]="m">{{ m }}</option>
-        </select>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div>
+          <label class="block text-sm font-semibold text-default mb-2">LLM Provider</label>
+          <select [(ngModel)]="provider" (ngModelChange)="onProviderChange()" class="select-field">
+            <option *ngFor="let p of providerOptions" [value]="p.id">{{ p.label }}</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-sm font-semibold text-default mb-2">Model Name</label>
+          <select [(ngModel)]="modelName" class="select-field">
+            <option *ngFor="let m of modelOptions" [value]="m">{{ m }}</option>
+          </select>
+        </div>
+      </div>
+
+      <div *ngIf="provider === 'openai_compatible' || provider === 'ollama' || provider === 'embedroute'">
+        <label class="block text-sm font-semibold text-default mb-2">Custom Base URL (optional)</label>
+        <input type="url" [(ngModel)]="baseUrl" placeholder="Leave blank to use server default" class="input-field font-mono text-sm" />
       </div>
 
       <div>
@@ -107,7 +121,7 @@
             <div class="min-w-0">
               <div class="info-tile__value">{{ agent.name }}</div>
               <div class="info-tile__meta">{{ agent.purpose }}</div>
-              <div class="info-tile__meta mt-1">Model: {{ agent.model_name }}</div>
+              <div class="info-tile__meta mt-1">Provider: {{ agent.provider || 'google' }} • Model: {{ agent.model_name }}</div>
               <div class="info-tile__meta">Tools: {{ boundToolNames(agent) }}</div>
             </div>
             <div class="flex gap-2 flex-shrink-0">

@@ -11,10 +11,17 @@ import { Subscription } from 'rxjs';
 import { v4 as uuidv4 } from 'uuid';
 import { DomSanitizer } from '@angular/platform-browser';
 
+interface ChatCitation {
+  chunk_id: string;
+  filename: string;
+  score: number;
+}
+
 interface ChatMessage {
   role: 'user' | 'agent' | 'system';
   content: string;
   isStreaming?: boolean;
+  citations?: ChatCitation[];
 }
 
 interface WorkspaceLayout {
@@ -542,6 +549,12 @@ export class AgentWorkspaceComponent implements OnInit, OnDestroy {
     if (data.status === 'started') {
       this.updateLatestAgentMessage('Agent initialized. Thinking...');
     } else if (data.status === 'processing') {
+      if (data.step === 'citations' && Array.isArray(data.citations)) {
+        const lastMsg = this.chatHistory[this.chatHistory.length - 1];
+        if (lastMsg && lastMsg.role === 'agent') {
+          lastMsg.citations = data.citations;
+        }
+      }
       this.updateLatestAgentMessage(`[Thinking] ${data.message}`);
     } else if (data.status === 'approval_required') {
       this.pendingApproval = {

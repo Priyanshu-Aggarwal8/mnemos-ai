@@ -19,6 +19,7 @@ export interface CustomTool {
   risk_tier?: string;
   sandbox_status?: string;
   requires_approval?: boolean;
+  runtime?: 'cpu_sandbox' | 'gpu_worker';
   sandbox_report?: string | null;
   bound_agents?: BoundAgentSummary[];
 }
@@ -60,7 +61,9 @@ export interface AgentDefinition {
   name: string;
   purpose: string;
   system_prompt: string;
+  provider?: string;
   model_name: string;
+  base_url?: string | null;
   tool_ids?: string[];
   mcp_server_ids?: string[];
   created_at?: string;
@@ -170,13 +173,15 @@ export class ApiService {
     name: string,
     description: string,
     pythonCode: string,
-    testInput: string = 'sandbox-test'
+    testInput: string = 'sandbox-test',
+    runtime: 'cpu_sandbox' | 'gpu_worker' = 'cpu_sandbox'
   ): Observable<CustomTool> {
     return this.http.post<CustomTool>(`${this.baseUrl}/tools`, {
       name: name,
       description: description,
       python_code: pythonCode,
-      test_input: testInput
+      test_input: testInput,
+      runtime
     });
   }
 
@@ -185,13 +190,15 @@ export class ApiService {
     name: string,
     description: string,
     pythonCode: string,
-    testInput: string = 'sandbox-test'
+    testInput: string = 'sandbox-test',
+    runtime: 'cpu_sandbox' | 'gpu_worker' = 'cpu_sandbox'
   ): Observable<CustomTool> {
     return this.http.put<CustomTool>(`${this.baseUrl}/tools/${toolId}`, {
       name: name,
       description: description,
       python_code: pythonCode,
-      test_input: testInput
+      test_input: testInput,
+      runtime
     });
   }
 
@@ -247,13 +254,17 @@ export class ApiService {
     systemPrompt: string,
     modelName: string,
     toolIds: string[] = [],
-    mcpServerIds: string[] = []
+    mcpServerIds: string[] = [],
+    provider: string = 'google',
+    baseUrl?: string
   ): Observable<AgentDefinition> {
     return this.http.post<AgentDefinition>(`${this.baseUrl}/agents`, {
       name,
       purpose,
       system_prompt: systemPrompt,
+      provider,
       model_name: modelName,
+      base_url: baseUrl || null,
       tool_ids: toolIds,
       mcp_server_ids: mcpServerIds
     });
@@ -266,16 +277,37 @@ export class ApiService {
     systemPrompt: string,
     modelName: string,
     toolIds: string[] = [],
-    mcpServerIds: string[] = []
+    mcpServerIds: string[] = [],
+    provider: string = 'google',
+    baseUrl?: string
   ): Observable<AgentDefinition> {
     return this.http.put<AgentDefinition>(`${this.baseUrl}/agents/${agentId}`, {
       name,
       purpose,
       system_prompt: systemPrompt,
+      provider,
       model_name: modelName,
+      base_url: baseUrl || null,
       tool_ids: toolIds,
       mcp_server_ids: mcpServerIds
     });
+  }
+
+  // Governance & Accelerated Runtime
+  getProviders(): Observable<any> {
+    return this.http.get<any>(`${this.baseUrl}/governance/providers`);
+  }
+
+  getUsageSummary(): Observable<any> {
+    return this.http.get<any>(`${this.baseUrl}/governance/usage`);
+  }
+
+  getAuditLogs(limit: number = 50): Observable<any[]> {
+    return this.http.get<any[]>(`${this.baseUrl}/governance/audit-logs?limit=${limit}`);
+  }
+
+  getHealth(): Observable<any> {
+    return this.http.get<any>(`${this.baseUrl}/health`);
   }
 
   // MCP Servers
