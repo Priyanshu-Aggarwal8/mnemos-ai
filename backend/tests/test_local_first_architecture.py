@@ -142,6 +142,19 @@ class MultiProviderTests(unittest.TestCase):
         self.assertEqual(converted[0]["tool_call_id"], "call_1")
         self.assertEqual(converted[0]["content"], "42")
 
+    def test_flattens_list_content_blocks_to_string(self) -> None:
+        from langchain_core.messages import AIMessage
+        lp = self._load_llm_module()
+        converted = lp._messages_to_openai(
+            [
+                AIMessage(content=[{"type": "text", "text": "hello"}, "world"]),
+                HumanMessage(content=[{"type": "text", "text": "ping"}]),
+            ]
+        )
+        self.assertEqual(converted[0]["content"], "hello\nworld")
+        self.assertIsInstance(converted[0]["content"], str)
+        self.assertEqual(converted[1]["content"], "ping")
+
 
 class HybridRagFusionTests(unittest.TestCase):
     def test_rrf_boosts_chunk_present_in_both_dense_and_lexical(self) -> None:

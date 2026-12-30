@@ -1,4 +1,4 @@
-import { Component, HostListener, OnDestroy, OnInit, SecurityContext } from '@angular/core';
+import { Component, ElementRef, HostListener, OnDestroy, OnInit, SecurityContext, ViewChild } from '@angular/core';
 import { animate, stagger } from 'animejs';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -56,6 +56,8 @@ const RIGHT_DEFAULT = 256;
   styleUrl: './agent-workspace.component.scss'
 })
 export class AgentWorkspaceComponent implements OnInit, OnDestroy {
+  @ViewChild('sessionScroll') sessionScroll?: ElementRef<HTMLElement>;
+
   selectedAgentId: string = '';
   sessionId: string = '';
   orgId: string | null = null;
@@ -67,6 +69,7 @@ export class AgentWorkspaceComponent implements OnInit, OnDestroy {
   documentsPanelOpen = true;
   savedChatsPanelOpen = true;
   toolsPanelOpen = true;
+  showSpecDrawer = false;
   sidebarMode: 'workspace' | 'registry' = 'workspace';
   agentSearch = '';
   agentSwitchPulse = false;
@@ -162,12 +165,79 @@ export class AgentWorkspaceComponent implements OnInit, OnDestroy {
 
   get liveStatusLabel(): string {
     switch (this.lastExecutionStatus) {
-      case 'running': return 'EXECUTING';
-      case 'approval': return 'AWAITING APPROVAL';
-      case 'done': return 'COMPLETED';
-      case 'error': return 'FAILED';
-      default: return 'IDLE';
+      case 'running': return 'RUNNING';
+      case 'approval': return 'APPROVAL';
+      case 'done': return 'DONE';
+      case 'error': return 'ERROR';
+      default: return 'READY';
     }
+  }
+
+  get hasConversationTurns(): boolean {
+    return this.chatHistory.some((m) => m.role === 'user' || m.role === 'agent');
+  }
+
+  get agentInitials(): string {
+    const name = this.selectedAgent?.name || 'Agent';
+    const parts = name.trim().split(/\s+/).filter(Boolean);
+    if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
+    return name.slice(0, 2).toUpperCase();
+  }
+
+  get starterPrompts(): string[] {
+    const docsHint = this.documents.length > 0
+      ? `Summarize ${this.documents[0].filename}`
+      : 'What can you help me do in this workspace?';
+    const toolHint = this.selectedAgentBoundToolNames.length > 0
+      ? `Use ${this.selectedAgentBoundToolNames[0]} on a sample input`
+      : 'List the tools and MCP servers attached to this session';
+    return [
+      docsHint,
+      toolHint,
+      'Give me a concise overview of your system instructions'
+    ];
+  }
+
+  newSession(): void {
+    this.sessionId = uuidv4();
+    if (this.orgId && this.selectedAgentId) {
+      localStorage.setItem(`session_${this.orgId}_${this.selectedAgentId}`, this.sessionId);
+    }
+    this.chatHistory = [
+      {
+        role: 'system',
+        content: this.selectedAgent
+          ? `New session started · ${this.selectedAgent.name} (${this.selectedAgent.model_name})`
+          : 'New session started.'
+      }
+    ];
+    this.resetTrace();
+    this.lastExecutionStatus = 'idle';
+    this.pendingApproval = null;
+    this.isExecuting = false;
+  }
+
+  sendStarterPrompt(text: string): void {
+    this.prompt = text;
+    this.submitPrompt();
+  }
+
+  onComposerKeydown(event: KeyboardEvent): void {
+    if (event.key === 'Enter' && !event.shiftKey) {
+      event.preventDefault();
+      this.submitPrompt();
+    }
+  }
+
+  copyMessage(content: string): void {
+    navigator.clipboard?.writeText(content || '').catch(() => {});
+  }
+
+  private scrollToBottom(): void {
+    setTimeout(() => {
+      const el = this.sessionScroll?.nativeElement;
+      if (el) el.scrollTop = el.scrollHeight;
+    }, 30);
   }
 
   getAgentAccent(agent: AgentDefinition): string {
@@ -488,7 +558,8 @@ export class AgentWorkspaceComponent implements OnInit, OnDestroy {
     this.lastExecutionStatus = 'running';
     this.setTraceStep('route', 'active');
 
-    this.chatHistory.push({ role: 'agent', content: 'Connecting...', isStreaming: true });
+    this.chatHistory.push({ role: 'agent', content: 'Thinking…', isStreaming: true });
+    this.scrollToBottom();
 
     try {
       this.api.runAgent(this.orgId || undefined, this.selectedAgentId, this.sessionId, userText).subscribe({
@@ -753,5 +824,6 @@ export class AgentWorkspaceComponent implements OnInit, OnDestroy {
       lastMsg.content = text;
       lastMsg.isStreaming = isStreaming;
     }
+    this.scrollToBottom();
   }
 }

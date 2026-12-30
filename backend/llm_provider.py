@@ -77,23 +77,44 @@ def resolve_provider_base_url(provider: str, override_url: str | None = None) ->
     return SUPPORTED_PROVIDERS.get(norm, {}).get("default_base_url")
 
 
+def _flatten_content(content: Any) -> str:
+    """Flatten LangChain string / multimodal list content blocks into plain text."""
+    if content is None:
+        return ""
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        parts: list[str] = []
+        for item in content:
+            if isinstance(item, str):
+                parts.append(item)
+            elif isinstance(item, dict):
+                text = item.get("text") or item.get("content")
+                if text is not None:
+                    parts.append(str(text))
+            else:
+                parts.append(str(item))
+        return "\n".join(p for p in parts if p)
+    return str(content)
+
+
 def _messages_to_openai(messages: list[BaseMessage]) -> list[dict[str, Any]]:
     converted: list[dict[str, Any]] = []
     for msg in messages:
         if isinstance(msg, SystemMessage):
-            converted.append({"role": "system", "content": str(msg.content)})
+            converted.append({"role": "system", "content": _flatten_content(msg.content)})
         elif isinstance(msg, HumanMessage):
-            converted.append({"role": "user", "content": str(msg.content)})
+            converted.append({"role": "user", "content": _flatten_content(msg.content)})
         elif isinstance(msg, ToolMessage):
             converted.append(
                 {
                     "role": "tool",
                     "tool_call_id": msg.tool_call_id,
-                    "content": str(msg.content),
+                    "content": _flatten_content(msg.content),
                 }
             )
         elif isinstance(msg, AIMessage):
-            entry: dict[str, Any] = {"role": "assistant", "content": msg.content or ""}
+            entry: dict[str, Any] = {"role": "assistant", "content": _flatten_content(msg.content)}
             if msg.tool_calls:
                 entry["tool_calls"] = [
                     {
@@ -108,7 +129,7 @@ def _messages_to_openai(messages: list[BaseMessage]) -> list[dict[str, Any]]:
                 ]
             converted.append(entry)
         else:
-            converted.append({"role": "user", "content": str(msg.content)})
+            converted.append({"role": "user", "content": _flatten_content(msg.content)})
     return converted
 
 
@@ -197,7 +218,16 @@ class OpenAICompatibleChatModel(BaseChatModel):
         url = f"{self.base_url.rstrip('/')}/chat/completions"
         with httpx.Client(timeout=self.timeout_seconds) as client:
             resp = client.post(url, json=payload, headers=headers)
-            resp.raise_for_status()
+            if resp.status_code >= 400:
+                detail = ""
+                try:
+                    body = resp.json()
+                    detail = str(body.get("error") or body.get("detail") or body)
+                except Exception:
+                    detail = resp.text.strip()[:400]
+                raise RuntimeError(
+                    f"LLM backend {self.model_name} ({url}) returned HTTP {resp.status_code}: {detail}"
+                )
             data = resp.json()
 
         choices = data.get("choices") or []

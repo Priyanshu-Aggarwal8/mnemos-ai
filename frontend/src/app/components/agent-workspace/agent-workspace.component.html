@@ -1,6 +1,6 @@
 <div class="wb" [style.--agent-accent]="selectedAgentAccent">
 
-  <!-- COLUMN 1: TREE SIDEBAR WITH SLIDING SEGMENTED SWITCH -->
+  <!-- COLUMN 1: TREE SIDEBAR -->
   <aside class="wb-side" [class.is-off]="leftCollapsed" [style.width.px]="leftCollapsed ? 0 : leftWidth">
     <div class="wb-switch-wrap">
       <div class="wb-seg" [class.is-right]="sidebarMode === 'registry'" role="tablist">
@@ -28,14 +28,14 @@
 
         <div class="wb-ch">
           <button type="button" class="wb-ch__hd" (click)="savedChatsPanelOpen = !savedChatsPanelOpen">
-            Saved Chats <span class="wb-ch__cnt">{{ savedChats.length }}</span>
+            Saved Sessions <span class="wb-ch__cnt">{{ savedChats.length }}</span>
           </button>
           <div class="wb-fold" [class.is-open]="savedChatsPanelOpen">
             <ul class="wb-ch__ul">
               <li *ngIf="savedChats.length === 0" class="wb-empty">Empty</li>
               <li *ngFor="let c of savedChats" class="wb-row">
                 <button type="button" class="wb-it truncate" (click)="loadSavedChat(c)" [title]="c.title">{{ c.title }}</button>
-                <button type="button" class="wb-del" (click)="deleteSavedChat(c)" title="Delete">×</button>
+                <button type="button" class="wb-del" (click)="deleteSavedChat(c)" title="Delete" aria-label="Delete saved session">×</button>
               </li>
             </ul>
           </div>
@@ -50,7 +50,7 @@
               <li *ngIf="documents.length === 0" class="wb-empty">No PDFs indexed</li>
               <li *ngFor="let d of documents" class="wb-row">
                 <span class="wb-it truncate" [title]="d.filename">{{ d.filename }}</span>
-                <button type="button" class="wb-del" (click)="deleteDocument(d.filename)" title="Delete">×</button>
+                <button type="button" class="wb-del" (click)="deleteDocument(d.filename)" title="Delete" aria-label="Delete document">×</button>
               </li>
             </ul>
           </div>
@@ -69,7 +69,7 @@
               </span>
               <span *ngIf="t.runtime === 'gpu_worker'" class="wb-gpu-tag">GPU</span>
             </li>
-            <li><button type="button" class="wb-it is-add" (click)="goToCreateTools()">+ Manage tools &amp; MCP</button></li>
+            <li><button type="button" class="wb-it is-add" (click)="goToCreateTools()">+ Manage tools</button></li>
           </ul>
         </div>
       </nav>
@@ -86,13 +86,12 @@
 
   <div *ngIf="!leftCollapsed" class="wb-sash" [class.is-on]="isDragging && activeDragSide === 'left'" (mousedown)="startLeftResize($event)"></div>
 
-  <!-- COLUMN 2: MNEMOS-NATIVE AGENT TELEMETRY RAIL -->
+  <!-- COLUMN 2: AGENT RAIL -->
   <section class="wb-rail" [class.is-off]="rightCollapsed" [style.width.px]="rightCollapsed ? 0 : rightWidth">
     <div class="wb-rail__bar">
-      <input type="text" [(ngModel)]="agentSearch" placeholder="FILTER AGENTS" class="wb-search" />
-      <button type="button" class="wb-ico" (click)="refreshTools()" title="Refresh">↻</button>
-      <button type="button" class="wb-ico" (click)="saveCurrentChat()" title="Save chat">⤓</button>
-      <button type="button" class="wb-ico" (click)="goToCreateAgent()" title="New agent">+</button>
+      <input type="text" [(ngModel)]="agentSearch" placeholder="Filter agents…" class="wb-search" aria-label="Filter agents" />
+      <button type="button" class="wb-ico" (click)="refreshTools()" title="Refresh" aria-label="Refresh">↻</button>
+      <button type="button" class="wb-ico" (click)="goToCreateAgent()" title="New agent" aria-label="Create new agent">+</button>
     </div>
 
     <div class="wb-rail__list">
@@ -101,123 +100,180 @@
               class="wb-card"
               [class.is-active]="selectedAgentId === a.id"
               [class.is-running]="isExecuting && selectedAgentId === a.id"
-              [style.--c]="getAgentAccent(a)"
-              [style.animation-delay.ms]="i * 45"
+              [style.animation-delay.ms]="i * 40"
               (click)="selectAgent(a.id)">
         <div class="wb-card__top">
-          <span class="wb-card__name">{{ a.name }}</span>
+          <span class="wb-card__name truncate">{{ a.name }}</span>
           <span class="wb-card__prov">{{ a.provider || 'embedroute' }}</span>
         </div>
-
-        <div class="wb-card__model">{{ a.model_name }}</div>
-
-        <!-- Live Mnemos capability telemetry strip (replaces static dot-matrix) -->
+        <div class="wb-card__model truncate">{{ a.model_name }}</div>
         <div class="wb-telemetry">
           <span class="wb-chip" [class.is-lit]="documents.length > 0">RAG {{ documents.length }}</span>
           <span class="wb-chip" [class.is-lit]="(a.tool_ids?.length || 0) > 0">TOOLS {{ a.tool_ids?.length || 0 }}</span>
           <span class="wb-chip" [class.is-lit]="(a.mcp_server_ids?.length || 0) > 0">MCP {{ a.mcp_server_ids?.length || 0 }}</span>
           <span *ngIf="hasGpuTool(a)" class="wb-chip is-gpu">GPU</span>
         </div>
-
-        <!-- Animated signal wave bars when active/executing -->
-        <div class="wb-wave" aria-hidden="true">
-          <i *ngFor="let b of [1,2,3,4,5,6,7,8,9,10,11,12]" [style.animation-delay.ms]="b * 70"></i>
-        </div>
       </button>
 
-      <div *ngIf="filteredAgents.length === 0" class="wb-rail__empty">
-        No matching agents.
-      </div>
+      <div *ngIf="filteredAgents.length === 0" class="wb-rail__empty">No matching agents.</div>
     </div>
   </section>
 
   <div *ngIf="!rightCollapsed" class="wb-sash" [class.is-on]="isDragging && activeDragSide === 'right'" (mousedown)="startRightResize($event)"></div>
 
-  <!-- COLUMN 3: LIVE AGENT CONSOLE CANVAS -->
-  <section class="wb-canvas">
-    <div class="wb-canvas__scroll">
-      <div class="wb-console" [class.is-switching]="agentSwitchPulse">
+  <!-- COLUMN 3: TRUE AGENT SESSION WINDOW -->
+  <section class="sess">
 
-        <div *ngIf="errorMessage" class="wb-notice is-err">
-          <span class="wb-notice__tag">SETUP</span>
-          <p>{{ errorMessage }}</p>
-        </div>
-
-        <div class="wb-topbar">
-          <div class="flex gap-2">
-            <button type="button" class="wb-mini" (click)="toggleLeftPanel()">{{ leftCollapsed ? '+ Sidebar' : '− Sidebar' }}</button>
-            <button type="button" class="wb-mini" (click)="toggleRightPanel()">{{ rightCollapsed ? '+ Rail' : '− Rail' }}</button>
-          </div>
-          <span class="wb-state" [attr.data-state]="lastExecutionStatus">
-            <i></i>{{ liveStatusLabel }}
-          </span>
-        </div>
-
-        <h1 class="wb-title">{{ selectedAgent?.name || 'Agent Console' }}</h1>
-        <p class="wb-lead">{{ selectedAgent?.purpose || 'Select an agent from the telemetry rail to run hybrid RAG, sandboxed tools, and MCP calls.' }}</p>
-
-        <!-- Live Execution Pipeline Trace Strip -->
-        <div class="wb-trace" role="status" aria-label="Execution pipeline trace">
-          <div *ngFor="let step of traceSteps; let i = index"
-               class="wb-step"
-               [attr.data-state]="step.state">
-            <span class="wb-step__idx">0{{ i + 1 }}</span>
-            <span class="wb-step__lbl">{{ step.label }}</span>
-            <span class="wb-step__bar"></span>
+    <!-- Sticky Compact Session Header -->
+    <header class="sess-hd">
+      <div class="sess-hd__left">
+        <button type="button" class="sess-btn" (click)="toggleLeftPanel()" [title]="leftCollapsed ? 'Show sidebar' : 'Hide sidebar'" aria-label="Toggle sidebar">◧</button>
+        <button type="button" class="sess-btn" (click)="toggleRightPanel()" [title]="rightCollapsed ? 'Show agents' : 'Hide agents'" aria-label="Toggle agent rail">◨</button>
+        <div class="sess-hd__agent min-w-0">
+          <span class="sess-avatar-sm">{{ agentInitials }}</span>
+          <div class="min-w-0">
+            <div class="sess-hd__name truncate">{{ selectedAgent?.name || 'Agent Session' }}</div>
+            <div class="sess-hd__meta truncate">
+              <span>{{ selectedAgent?.provider || 'embedroute' }}</span>
+              <span>·</span>
+              <span>{{ selectedAgent?.model_name || 'no model' }}</span>
+              <span class="hidden md:inline">·</span>
+              <span class="hidden md:inline">RAG {{ documents.length }}</span>
+              <span class="hidden md:inline">·</span>
+              <span class="hidden md:inline">Tools {{ selectedAgentBoundToolNames.length }}</span>
+            </div>
           </div>
         </div>
+      </div>
 
-        <!-- Tailored Agent Spec Callout (overlapping badge motif) -->
-        <div *ngIf="selectedAgent" class="wb-notice is-spec">
-          <span class="wb-notice__tag">AGENT SPEC</span>
-          <p>
-            Provider <code>{{ selectedAgent.provider || 'embedroute' }}</code> · Model <code>{{ selectedAgent.model_name }}</code>
-            · RAG <code>{{ documents.length }} PDF(s)</code>
-            · MCP <code>{{ selectedAgentMcpCount }} server(s)</code>.
-            <ng-container *ngIf="selectedAgentBoundToolNames.length > 0">
-              Tools: <code *ngFor="let tn of selectedAgentBoundToolNames" class="ml-1">{{ tn }}</code>
-            </ng-container>
-            <ng-container *ngIf="selectedAgentBoundToolNames.length === 0">
-              <a (click)="goToCreateTools()" class="wb-link">Attach tools or MCP servers</a>.
-            </ng-container>
-          </p>
+      <div class="sess-hd__right">
+        <span class="sess-status" [attr.data-state]="lastExecutionStatus">
+          <i></i>{{ liveStatusLabel }}
+        </span>
+        <button type="button" class="sess-btn sess-btn--text" [class.is-on]="showSpecDrawer" (click)="showSpecDrawer = !showSpecDrawer">Specs</button>
+        <button type="button" class="sess-btn sess-btn--text hidden sm:inline-flex" (click)="saveCurrentChat()">Save</button>
+        <button type="button" class="sess-btn sess-btn--text" (click)="newSession()">+ New</button>
+      </div>
+    </header>
+
+    <!-- Collapsible Spec Drawer -->
+    <div *ngIf="showSpecDrawer && selectedAgent" class="sess-specs">
+      <div class="sess-specs__row">
+        <div><span class="sess-specs__lbl">Provider</span><code>{{ selectedAgent.provider || 'embedroute' }}</code></div>
+        <div><span class="sess-specs__lbl">Model</span><code>{{ selectedAgent.model_name }}</code></div>
+        <div><span class="sess-specs__lbl">Session ID</span><code>{{ sessionId | slice:0:8 }}</code></div>
+        <div><span class="sess-specs__lbl">PDFs</span><code>{{ documents.length }}</code></div>
+        <div><span class="sess-specs__lbl">MCP</span><code>{{ selectedAgentMcpCount }}</code></div>
+      </div>
+      <p class="sess-specs__purpose">{{ selectedAgent.purpose }}</p>
+      <div class="flex flex-wrap items-center gap-1.5" *ngIf="selectedAgentBoundToolNames.length > 0">
+        <span class="sess-specs__lbl mr-1">Tools</span>
+        <code *ngFor="let tn of selectedAgentBoundToolNames">{{ tn }}</code>
+      </div>
+    </div>
+
+    <!-- Slim Pipeline Execution Strip (visible when active/done/error) -->
+    <div *ngIf="lastExecutionStatus !== 'idle'" class="sess-trace" role="status" aria-label="Execution pipeline">
+      <div *ngFor="let step of traceSteps; let i = index" class="sess-trace__step" [attr.data-state]="step.state">
+        <span class="sess-trace__dot"></span>
+        <span>0{{ i + 1 }} {{ step.label }}</span>
+      </div>
+    </div>
+
+    <!-- Error Notice -->
+    <div *ngIf="errorMessage" class="sess-alert">{{ errorMessage }}</div>
+
+    <!-- Scrollable Agent Session Timeline -->
+    <div #sessionScroll class="sess-scroll">
+      <div class="sess-inner">
+
+        <!-- Empty Session Welcome Card -->
+        <div *ngIf="!hasConversationTurns && selectedAgent" class="sess-empty">
+          <div class="sess-empty__avatar">{{ agentInitials }}</div>
+          <h2 class="sess-empty__title">{{ selectedAgent.name }}</h2>
+          <p class="sess-empty__desc">{{ selectedAgent.purpose }}</p>
+          <div class="sess-empty__chips">
+            <span>{{ selectedAgent.provider || 'embedroute' }}</span>
+            <span>{{ selectedAgent.model_name }}</span>
+            <span>{{ documents.length }} PDF(s)</span>
+            <span>{{ selectedAgentBoundToolNames.length }} tool(s)</span>
+          </div>
+          <div class="sess-starters">
+            <button *ngFor="let s of starterPrompts" type="button" class="sess-starter" (click)="sendStarterPrompt(s)">
+              {{ s }} <span>→</span>
+            </button>
+          </div>
         </div>
 
-        <!-- Stream entries -->
-        <div class="wb-stream">
-          <article *ngFor="let msg of chatHistory"
-                   class="wb-msg"
-                   [class.is-user]="msg.role === 'user'"
-                   [class.is-agent]="msg.role === 'agent'"
-                   [class.is-sys]="msg.role === 'system'">
-            <div class="wb-msg__role">{{ msg.role === 'user' ? 'PROMPT' : (msg.role === 'agent' ? (selectedAgent?.name || 'AGENT') : 'TRACE') }}</div>
-            <div class="wb-msg__body" [class.is-streaming]="msg.isStreaming" [innerHTML]="renderMessage(msg.content, msg.isStreaming)"></div>
-            <div *ngIf="msg.citations?.length" class="wb-cites">
-              <span *ngFor="let c of msg.citations" class="wb-cite">{{ c.filename }} · {{ c.score }}</span>
+        <!-- Live Message Timeline -->
+        <ng-container *ngFor="let msg of chatHistory">
+
+          <!-- System / Trace Log Pill (only shown once conversation starts so welcome state stays spotless) -->
+          <div *ngIf="msg.role === 'system' && hasConversationTurns" class="sess-sys">
+            <span class="sess-sys__dot"></span>
+            <span>{{ msg.content }}</span>
+          </div>
+
+          <!-- User Turn (right-aligned Blurple bubble) -->
+          <div *ngIf="msg.role === 'user'" class="sess-turn sess-turn--user">
+            <div class="sess-bubble-user">{{ msg.content }}</div>
+          </div>
+
+          <!-- Agent Turn (left-aligned session message card) -->
+          <article *ngIf="msg.role === 'agent'" class="sess-turn sess-turn--agent" [class.is-error]="msg.content.startsWith('Error:')">
+            <div class="sess-avatar-md">{{ agentInitials }}</div>
+            <div class="sess-agent-card">
+              <div class="sess-agent-card__hd">
+                <strong>{{ selectedAgent?.name || 'Agent' }}</strong>
+                <span class="sess-agent-card__tag">{{ selectedAgent?.model_name || 'local' }}</span>
+                <button *ngIf="!msg.isStreaming && msg.content" type="button" class="sess-copy" (click)="copyMessage(msg.content)" title="Copy response">Copy</button>
+              </div>
+              <div class="sess-agent-card__body" [class.is-streaming]="msg.isStreaming" [innerHTML]="renderMessage(msg.content, msg.isStreaming)"></div>
+              <div *ngIf="msg.citations?.length" class="sess-cites">
+                <span *ngFor="let c of msg.citations" class="sess-cite">{{ c.filename }} · {{ c.score }}</span>
+              </div>
             </div>
           </article>
+
+        </ng-container>
+      </div>
+    </div>
+
+    <!-- Pinned Session Composer -->
+    <footer class="sess-comp">
+      <div *ngIf="isExecuting" class="busy-line" aria-hidden="true"></div>
+      <div class="sess-comp__wrap">
+        <div class="sess-comp__box">
+          <input #fileInput type="file" accept="application/pdf" (change)="onFileSelected($event)" hidden />
+          <button type="button" (click)="fileInput.click()" title="Attach PDF for RAG" aria-label="Attach PDF" class="sess-comp__attach">+</button>
+          <textarea
+            rows="1"
+            [(ngModel)]="prompt"
+            (keydown)="onComposerKeydown($event)"
+            [disabled]="isExecuting || !canChat"
+            placeholder="Message {{ selectedAgent?.name || 'agent' }}…"
+            class="sess-comp__input"
+            aria-label="Send prompt to agent"></textarea>
+          <button
+            type="button"
+            (click)="submitPrompt()"
+            [disabled]="isExecuting || !prompt.trim() || !canChat"
+            class="sess-comp__send">
+            {{ isExecuting ? 'Running…' : 'Send' }}
+          </button>
+        </div>
+        <div class="sess-comp__hint">
+          <span>Enter to send · Shift+Enter for newline</span>
+          <span class="hidden sm:inline font-mono">{{ sessionId ? 'session ' + (sessionId | slice:0:8) : '' }}</span>
         </div>
       </div>
-    </div>
-
-    <div class="wb-composer">
-      <div *ngIf="isExecuting" class="busy-line" aria-hidden="true"></div>
-      <div class="wb-composer__in">
-        <input #fileInput type="file" accept="application/pdf" (change)="onFileSelected($event)" hidden />
-        <button type="button" (click)="fileInput.click()" title="Upload PDF" class="wb-btn-sq">+</button>
-        <input type="text" [(ngModel)]="prompt" (keyup.enter)="submitPrompt()" [disabled]="isExecuting || !canChat" placeholder="Send prompt to agent..." class="wb-input" />
-        <button type="button" (click)="submitPrompt()" [disabled]="isExecuting || !prompt.trim() || !canChat" class="wb-run">
-          <span>{{ isExecuting ? 'RUNNING' : 'RUN' }}</span>
-          <i *ngIf="!isExecuting">↵</i>
-        </button>
-      </div>
-    </div>
+    </footer>
   </section>
 
-  <!-- Animated HITL approval modal -->
+  <!-- HITL Tool Approval Modal -->
   <div *ngIf="pendingApproval" class="wb-ov" role="dialog" aria-modal="true" aria-labelledby="approval-title">
     <div class="wb-modal">
-      <h3 id="approval-title" class="wb-modal__t">Tool execution approval</h3>
+      <h3 id="approval-title" class="wb-modal__t">Tool Execution Approval</h3>
       <p class="wb-modal__m">{{ pendingApproval.message }}</p>
       <div class="wb-modal__meta">
         <div><strong>Tool:</strong> {{ pendingApproval.tool_name }} · <strong>Risk:</strong> {{ pendingApproval.risk_tier }}</div>
@@ -225,7 +281,7 @@
       </div>
       <div class="wb-modal__act">
         <button type="button" class="btn-danger py-2 px-4" [disabled]="isSubmittingApproval" (click)="respondToApproval(false)">Deny</button>
-        <button type="button" class="btn-accent py-2 px-4" [disabled]="isSubmittingApproval" (click)="respondToApproval(true)">{{ isSubmittingApproval ? 'Sending...' : 'Approve' }}</button>
+        <button type="button" class="btn-accent py-2 px-4" [disabled]="isSubmittingApproval" (click)="respondToApproval(true)">{{ isSubmittingApproval ? 'Sending…' : 'Approve' }}</button>
       </div>
     </div>
   </div>
