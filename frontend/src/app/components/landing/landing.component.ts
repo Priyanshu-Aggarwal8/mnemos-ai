@@ -40,6 +40,7 @@ export class LandingComponent implements AfterViewInit, OnDestroy {
   @ViewChild('rootEl') rootEl?: ElementRef<HTMLElement>;
   @ViewChild('scrollTrack') scrollTrack?: ElementRef<HTMLElement>;
   @ViewChild('dialCanvas') dialCanvas?: ElementRef<HTMLCanvasElement>;
+  @ViewChild('cadSection') cadSection?: ElementRef<HTMLElement>;
 
   readonly brandCopyright = BRAND_COPYRIGHT;
   readonly installCmd = 'docker compose up -d';
@@ -50,6 +51,31 @@ export class LandingComponent implements AfterViewInit, OnDestroy {
   showScrubber = false;
   selectedSegmentId = 'embedroute';
 
+  // Light-mode CAD toolbox scroll state
+  cadProgress = 0;
+  readonly cadNodes = ['Trigger Input', 'before_model Hook', 'Progressive Skills', 'Hybrid RAG (HNSW)', 'Qwen2.5 / Ollama', 'MCP Tool Call', 'Loop Guard', 'SHA-256 Audit'];
+  readonly cadSpecs = [
+    { k: 'mode', v: 'react' },
+    { k: 'max_steps', v: '8' },
+    { k: 'doom_loop', v: '2x block' },
+    { k: 'cancel_flag', v: 'redis ttl' },
+    { k: 'streaming', v: 'sse token' }
+  ];
+  readonly cadLeftCallouts = [
+    { text: 'HARNESS', d: 'M 142 96 L 178 96 L 268 140', cx: 268, cy: 140, ty: 100 },
+    { text: 'HOOKS', d: 'M 142 140 L 190 140 L 264 162', cx: 264, cy: 162, ty: 144 },
+    { text: 'SKILLS', d: 'M 142 184 L 182 184 L 262 184', cx: 262, cy: 184, ty: 188 },
+    { text: 'LOOP GUARD', d: 'M 142 228 L 196 228 L 268 206', cx: 268, cy: 206, ty: 232 },
+    { text: 'WEBHOOKS', d: 'M 142 272 L 214 272 L 280 228', cx: 280, cy: 228, ty: 276 }
+  ];
+  readonly cadRightCallouts = [
+    { text: 'HYBRID RAG', d: 'M 558 96 L 522 96 L 432 140', cx: 432, cy: 140, ty: 100 },
+    { text: 'MCP 2.0', d: 'M 558 140 L 510 140 L 436 162', cx: 436, cy: 162, ty: 144 },
+    { text: 'AST SANDBOX', d: 'M 558 184 L 518 184 L 438 184', cx: 438, cy: 184, ty: 188 },
+    { text: 'SHA-256', d: 'M 558 228 L 504 228 L 432 206', cx: 432, cy: 206, ty: 232 },
+    { text: 'EMBEDROUTE', d: 'M 558 272 L 486 272 L 420 228', cx: 420, cy: 228, ty: 276 }
+  ];
+
   readonly chapters: ChapterMeta[] = [
     {
       id: 'hero',
@@ -59,29 +85,36 @@ export class LandingComponent implements AfterViewInit, OnDestroy {
       snippet: `mnemos.boot({ runtime: "embedroute", cuda: false })`
     },
     {
-      id: 'rag',
+      id: 'harness',
       num: '02',
-      label: 'HYBRID RAG',
+      label: 'HARNESS',
+      accent: '#5865F2',
+      snippet: `verify_chain(spans)  # valid: true, sha256 chained`
+    },
+    {
+      id: 'rag',
+      num: '03',
+      label: 'RAG',
       accent: '#7983F5',
       snippet: `fused = reciprocal_rank_fusion(hnsw, bm25, k=60)`
     },
     {
       id: 'mcp',
-      num: '03',
-      label: 'MCP & SANDBOX',
+      num: '04',
+      label: 'MCP',
       accent: '#949CF7',
-      snippet: `info, tools = HttpMcpClient(url).discover_tools()`
+      snippet: `POST /mcp/servers/{id}/call  # live JSON tool test`
     },
     {
       id: 'gpu',
-      num: '04',
-      label: 'EMBEDROUTE GPU',
+      num: '05',
+      label: 'GPU',
       accent: '#23A55A',
-      snippet: `POST /v1/embeddings  # 384d Vulkan/DX12/Metal`
+      snippet: `POST /governance/ollama/pull  # quantized local LLM`
     },
     {
       id: 'deploy',
-      num: '05',
+      num: '06',
       label: 'DEPLOY',
       accent: '#5865F2',
       snippet: `docker compose --profile embedroute up -d`
@@ -166,14 +199,49 @@ export class LandingComponent implements AfterViewInit, OnDestroy {
     return this.runtimeSegments.find((s) => s.id === this.selectedSegmentId) || this.runtimeSegments[0];
   }
 
+  get cadLineOffset(): number {
+    return Math.max(0, 1000 - this.cadProgress * 1350);
+  }
+
+  get cadPlayheadMs(): string {
+    return String(Math.round(this.cadProgress * 1059)).padStart(4, '0');
+  }
+
+  get cadTilt(): number {
+    return -10 + this.cadProgress * 20;
+  }
+
+  get cadPct(): number {
+    return Math.round(this.cadProgress * 100);
+  }
+
   ngAfterViewInit(): void {
     this.startDialCanvas();
     this.initAnimeScrollChoreography();
+    this.bindCadScroll();
   }
+
+  private bindCadScroll(): void {
+    const updateCad = () => {
+      const el = this.cadSection?.nativeElement;
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      const vh = window.innerHeight;
+      const p = (vh - rect.top) / (rect.height + vh * 0.25);
+      this.cadProgress = Math.min(1, Math.max(0, p));
+    };
+    const target = this.scrollContainer || window;
+    target.addEventListener('scroll', updateCad, { passive: true });
+    updateCad();
+    this.cadCleanup = () => target.removeEventListener('scroll', updateCad);
+  }
+
+  private cadCleanup: (() => void) | null = null;
 
   ngOnDestroy(): void {
     if (this.copyTimer) clearTimeout(this.copyTimer);
     if (this.rafId !== null) cancelAnimationFrame(this.rafId);
+    if (this.cadCleanup) this.cadCleanup();
     if (this.scope) this.scope.revert();
   }
 
@@ -221,72 +289,84 @@ export class LandingComponent implements AfterViewInit, OnDestroy {
         })
       });
 
-      // --- 01 HERO -> 02 HYBRID RAG (0..2500ms) ---
-      tl.add('.ch-hero', { opacity: [1, 0], y: [0, -64], duration: 900 }, 200)
-        .add('.hero-bottom-bar', { opacity: [1, 0], y: [0, 36], duration: 750 }, 150)
+      // --- 01 HERO -> 02 HARNESS & AUDIT (0..2200ms) ---
+      tl.add('.ch-hero', { opacity: [1, 0], y: [0, -64], duration: 850 }, 180)
+        .add('.hero-bottom-bar', { opacity: [1, 0], y: [0, 36], duration: 700 }, 120)
         .add('.morph-core', {
-          x: ['21vw', '18vw'],
-          scale: [1, 1.06],
-          rotateZ: [0, 72],
-          duration: 1800
+          x: ['21vw', '-21vw'],
+          scale: [1, 1.04],
+          rotateZ: [0, 68],
+          duration: 1650
         }, 200)
-        .add('.ring-ext-1', { scale: [1, 1.24], opacity: [0.35, 1], duration: 1500 }, 500)
-        .add('.sat-rag, .sat-mcp, .sat-gpu', { rotateZ: [0, -72], duration: 1800 }, 200)
-        .add('.sat-rag', { x: [0, 32], y: [0, -24], opacity: [0.2, 1], scale: [0.7, 1.02], duration: 1400 }, 600)
-        .add('.ch-rag', { opacity: [0, 1], y: [60, 0], duration: 1100 }, 1050)
-        .add('.ch-rag', { opacity: [1, 0], y: [0, -60], duration: 850 }, 2550)
+        .add('.ring-ext-1', { scale: [1, 1.22], opacity: [0.35, 1], duration: 1400 }, 400)
+        .add('.sat-rag, .sat-mcp, .sat-gpu, .sat-sha', { rotateZ: [0, -68], duration: 1650 }, 200)
+        .add('.sat-sha', { x: [0, -18], y: [0, -16], opacity: [0.2, 1], scale: [0.75, 1.05], duration: 1200 }, 500)
+        .add('.ch-harness', { opacity: [0, 1], y: [56, 0], duration: 1000 }, 900)
+        .add('.ch-harness', { opacity: [1, 0], y: [0, -56], duration: 750 }, 2150)
 
-        // --- 02 RAG -> 03 MCP & SANDBOX (2500..5000ms) ---
+        // --- 02 HARNESS -> 03 HYBRID RAG (2200..4200ms) ---
         .add('.morph-core', {
-          x: ['18vw', '-21vw'],
-          rotateZ: [72, 195],
-          scale: [1.06, 0.96],
-          duration: 1800
-        }, 2500)
-        .add('.sat-rag, .sat-mcp, .sat-gpu', { rotateZ: [-72, -195], duration: 1800 }, 2500)
-        .add('.ring-ext-2', { scale: [1, 1.24], opacity: [0.2, 0.9], duration: 1400 }, 2700)
-        .add('.sat-mcp', { x: [0, -14], y: [0, -10], opacity: [0.2, 1], scale: [0.7, 1.0], duration: 1400 }, 2800)
-        .add('.sat-gpu', { x: [0, 18], y: [0, -8], opacity: [0.2, 1], duration: 1300 }, 2900)
-        .add('.ch-mcp', { opacity: [0, 1], y: [60, 0], duration: 1100 }, 3150)
-        .add('.ch-mcp', { opacity: [1, 0], y: [0, -60], duration: 850 }, 4800)
+          x: ['-21vw', '19vw'],
+          scale: [1.04, 1.06],
+          rotateZ: [68, 140],
+          duration: 1600
+        }, 2200)
+        .add('.sat-rag, .sat-mcp, .sat-gpu, .sat-sha', { rotateZ: [-68, -140], duration: 1600 }, 2200)
+        .add('.sat-rag', { x: [0, 32], y: [0, -24], opacity: [0.2, 1], scale: [0.7, 1.02], duration: 1200 }, 2400)
+        .add('.ch-rag', { opacity: [0, 1], y: [56, 0], duration: 950 }, 2850)
+        .add('.ch-rag', { opacity: [1, 0], y: [0, -56], duration: 750 }, 4150)
 
-        // --- 03 MCP -> 04 EMBEDROUTE GPU (Crisp Light Slate #F2F3F5 flip!) (5000..7500ms) ---
+        // --- 03 RAG -> 04 MCP & SANDBOX (4200..6200ms) ---
+        .add('.morph-core', {
+          x: ['19vw', '-21vw'],
+          rotateZ: [140, 218],
+          scale: [1.06, 0.96],
+          duration: 1600
+        }, 4200)
+        .add('.sat-rag, .sat-mcp, .sat-gpu, .sat-sha', { rotateZ: [-140, -218], duration: 1600 }, 4200)
+        .add('.ring-ext-2', { scale: [1, 1.24], opacity: [0.2, 0.9], duration: 1300 }, 4350)
+        .add('.sat-mcp', { x: [0, -14], y: [0, -10], opacity: [0.2, 1], scale: [0.7, 1.0], duration: 1200 }, 4400)
+        .add('.sat-gpu', { x: [0, 18], y: [0, -8], opacity: [0.2, 1], duration: 1200 }, 4500)
+        .add('.ch-mcp', { opacity: [0, 1], y: [56, 0], duration: 950 }, 4800)
+        .add('.ch-mcp', { opacity: [1, 0], y: [0, -56], duration: 750 }, 6150)
+
+        // --- 04 MCP -> 05 EMBEDROUTE GPU (Crisp Light Slate #F2F3F5 flip!) (6200..8200ms) ---
         .add('.stage-pin', {
           backgroundColor: ['#1E1F22', '#F2F3F5'],
           color: ['#F2F3F5', '#060607'],
-          duration: 1400
-        }, 4850)
+          duration: 1200
+        }, 6200)
         .add('.morph-core', {
           x: ['-21vw', '22vw'],
-          rotateZ: [195, 300],
+          rotateZ: [218, 300],
           scale: [0.96, 1.02],
-          duration: 1800
-        }, 4900)
-        .add('.sat-rag, .sat-mcp, .sat-gpu', { rotateZ: [-195, -300], duration: 1800 }, 4900)
-        .add('.ring-ext-1', { scale: [1.24, 1.08], duration: 1400 }, 5000)
-        .add('.ring-ext-2', { scale: [1.24, 1.12], duration: 1400 }, 5000)
-        .add('.ch-gpu', { opacity: [0, 1], y: [60, 0], duration: 1100 }, 5400)
-        .add('.ch-gpu', { opacity: [1, 0], y: [0, -56], duration: 850 }, 7250)
+          duration: 1600
+        }, 6200)
+        .add('.sat-rag, .sat-mcp, .sat-gpu, .sat-sha', { rotateZ: [-218, -300], duration: 1600 }, 6200)
+        .add('.ring-ext-1', { scale: [1.22, 1.08], duration: 1200 }, 6300)
+        .add('.ring-ext-2', { scale: [1.24, 1.12], duration: 1200 }, 6300)
+        .add('.ch-gpu', { opacity: [0, 1], y: [56, 0], duration: 950 }, 6700)
+        .add('.ch-gpu', { opacity: [1, 0], y: [0, -52], duration: 750 }, 8100)
 
-        // --- 04 GPU -> 05 DEPLOY (Snap rings back together at center!) (7500..10000ms) ---
+        // --- 05 GPU -> 06 DEPLOY (Snap rings back together at center!) (8200..10000ms) ---
         .add('.stage-pin', {
           backgroundColor: ['#F2F3F5', '#1E1F22'],
           color: ['#060607', '#F2F3F5'],
-          duration: 1300
-        }, 7350)
+          duration: 1100
+        }, 8150)
         .add('.morph-core', {
           x: ['22vw', '0vw'],
           y: ['0vh', '-4vh'],
           rotateZ: [300, 360],
           scale: [1.02, 0.72],
           opacity: [1, 0.42],
-          duration: 1700
-        }, 7400)
-        .add('.sat-rag, .sat-mcp, .sat-gpu', { rotateZ: [-300, -360], duration: 1700 }, 7400)
-        .add('.ring-ext-1', { scale: [1.12, 1], opacity: [1, 0.45], duration: 1400 }, 7450)
-        .add('.ring-ext-2', { scale: [1.18, 1], opacity: [0.95, 0.25], duration: 1400 }, 7450)
-        .add('.sat-rag, .sat-mcp, .sat-gpu', { x: 0, y: 0, opacity: 0.3, scale: 0.85, duration: 1300 }, 7450)
-        .add('.ch-deploy', { opacity: [0, 1], y: [50, 0], duration: 1100 }, 8100);
+          duration: 1450
+        }, 8200)
+        .add('.sat-rag, .sat-mcp, .sat-gpu, .sat-sha', { rotateZ: [-300, -360], duration: 1450 }, 8200)
+        .add('.ring-ext-1', { scale: [1.08, 1], opacity: [1, 0.45], duration: 1200 }, 8250)
+        .add('.ring-ext-2', { scale: [1.12, 1], opacity: [0.9, 0.25], duration: 1200 }, 8250)
+        .add('.sat-rag, .sat-mcp, .sat-gpu, .sat-sha', { x: 0, y: 0, opacity: 0.3, scale: 0.85, duration: 1100 }, 8250)
+        .add('.ch-deploy', { opacity: [0, 1], y: [46, 0], duration: 950 }, 8750);
     });
   }
 

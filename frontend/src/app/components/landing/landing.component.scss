@@ -2,10 +2,10 @@
 
 .mnemos-scroll-root { background: #1E1F22; color: #F2F3F5; }
 
-/* 480vh pinned choreography stage */
+/* 560vh pinned choreography stage */
 .scroll-track {
   position: relative;
-  height: 480vh;
+  height: 560vh;
 }
 
 .stage-pin {
@@ -71,6 +71,7 @@
   &-rag { top: 8%; right: 6%; border: 1px solid #5865F2; color: #C9CDFB; }
   &-mcp { bottom: 12%; left: 4%; border: 1px solid #949BA4; color: #DBDEE1; }
   &-gpu { bottom: 14%; right: 4%; border: 1px solid #23A55A; color: #57F287; }
+  &-sha { top: 10%; left: 6%; border: 1px solid #F0B232; color: #FEE75C; }
 }
 
 /* Chapter layers stacked inside sticky viewport */
@@ -86,7 +87,7 @@
   z-index: 4;
 }
 
-.ch-rag, .ch-mcp, .ch-gpu, .ch-deploy {
+.ch-harness, .ch-rag, .ch-mcp, .ch-gpu, .ch-deploy {
   opacity: 0;
   will-change: transform, opacity;
 }
@@ -143,9 +144,13 @@
   &--stone { max-width: 31rem; }
 }
 
-.ch-title { margin: 0; font: 700 clamp(2rem, 3.6vw, 3rem)/0.96 var(--font-display); letter-spacing: -0.025em; }
-.ch-desc { margin: 0; font-size: 0.96rem; line-height: 1.55; color: rgba(246,244,242,0.7); code { background: rgba(246,244,242,0.08); border-color: rgba(246,244,242,0.14); color: #F6F4F2; } }
-.ch-code { margin: 0.35rem 0 0; padding: 0.9rem 1rem; border-radius: 4px; background: #1d1c1b; border: 1px solid rgba(246,244,242,0.1); color: #abb2bf; font-size: 0.76rem; line-height: 1.5; }
+.ch-title { margin: 0; font: 700 clamp(2rem, 3.6vw, 3rem)/0.96 var(--font-display); letter-spacing: -0.025em; color: #F6F4F2; }
+.ch-desc { margin: 0; font-size: 0.96rem; line-height: 1.55; color: rgba(246,244,242,0.74); code { background: rgba(246,244,242,0.1); border-color: rgba(246,244,242,0.16); color: #F6F4F2; } }
+.ch-code {
+  margin: 0.35rem 0 0; padding: 0.9rem 1rem; border-radius: 4px; background: #16171A;
+  border: 1px solid rgba(246,244,242,0.12); color: #DBDEE1; font-size: 0.76rem; line-height: 1.5;
+  code { background: transparent !important; border: none !important; padding: 0 !important; color: inherit !important; }
+}
 
 /* Light slate chapter interactive bar */
 .bundle-bar { display: flex; gap: 3px; height: 14px; }
@@ -179,12 +184,76 @@
   transition: opacity 220ms ease, transform 240ms var(--ease-spring);
   &.is-visible { opacity: 1; pointer-events: auto; transform: translate(-50%, 0); }
 }
-.scrubber__code { margin: 0; padding: 0.45rem 0.85rem; border-radius: 6px; background: rgba(29,28,27,0.92); backdrop-filter: blur(12px); border: 1px solid rgba(246,244,242,0.12); color: #F6F4F2; font-size: 0.72rem; }
+.scrubber__code {
+  margin: 0; padding: 0.45rem 0.85rem; border-radius: 6px; background: rgba(22,23,26,0.94);
+  backdrop-filter: blur(12px); border: 1px solid rgba(246,244,242,0.14); color: #F6F4F2; font-size: 0.72rem;
+  code { background: transparent !important; border: none !important; padding: 0 !important; color: inherit !important; }
+}
 .scrubber__bar { padding: 0.55rem 0.85rem 0.45rem; border-radius: 8px; background: rgba(29,28,27,0.92); backdrop-filter: blur(12px); border: 1px solid rgba(246,244,242,0.14); }
 .scrubber__labels { display: flex; justify-content: space-between; gap: 0.25rem; margin-bottom: 0.35rem; button { background: none; border: none; padding: 0; font: 600 0.6rem/1 var(--font-mono); letter-spacing: 0.05em; color: rgba(246,244,242,0.45); cursor: pointer; &.is-on { color: var(--c, #F6F4F2); } } }
 .ruler-track { position: relative; display: flex; justify-content: space-between; align-items: flex-end; height: 10px; }
 .ruler-tick { width: 1px; height: 4px; background: rgba(246,244,242,0.16); &.is-maj { height: 9px; background: rgba(246,244,242,0.55); } }
 .ruler-cursor { position: absolute; bottom: 0; width: 3px; height: 13px; border-radius: 1px; transform: translateX(-50%); box-shadow: 0 0 10px currentColor; transition: background 220ms ease; }
+
+/* Light-mode CAD Visual Builder Toolbox Band (Anime.js #toolbox aesthetic) */
+.cad-band {
+  background: #ECEEF1;
+  color: #1E1F22;
+  padding: 5.5rem 2rem;
+  border-top: 1px solid rgba(0, 0, 0, 0.08);
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+}
+.cad-wrap { max-width: 1320px; margin: 0 auto; }
+.cad-head { text-align: center; margin-bottom: 2.25rem; }
+.cad-title { margin: 0.45rem 0 0.6rem; font: 800 clamp(2.1rem, 4vw, 3.2rem)/0.98 var(--font-display); letter-spacing: -0.03em; color: #1E1F22; }
+.cad-sub { margin: 0 auto; max-width: 34rem; font-size: 0.98rem; color: #4E5058; }
+
+.cad-window {
+  border-radius: 12px;
+  border: 1px solid rgba(0, 0, 0, 0.14);
+  background: #FFFFFF;
+  box-shadow: 0 24px 64px rgba(30, 31, 34, 0.12);
+  overflow: hidden;
+}
+.cad-chrome {
+  display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+  padding: 0.6rem 1rem; background: #E3E5E8; border-bottom: 1px solid rgba(0, 0, 0, 0.1);
+}
+.cad-dots { display: flex; gap: 6px; span { width: 10px; height: 10px; border-radius: 999px; &:nth-child(1) { background: #DA373C; } &:nth-child(2) { background: #F0B232; } &:nth-child(3) { background: #23A55A; } } }
+.cad-url { font: 500 0.7rem/1 var(--font-mono); padding: 0.25rem 0.75rem; border-radius: 4px; background: #FFFFFF; border: 1px solid rgba(0,0,0,0.08); color: #4E5058; }
+.cad-ms { font: 700 0.7rem/1 var(--font-mono); color: #5865F2; font-variant-numeric: tabular-nums; }
+
+.cad-body {
+  display: grid; grid-template-columns: 1fr;
+  @media (min-width: 1024px) { grid-template-columns: 192px minmax(0, 1fr) 210px; }
+}
+.cad-tree, .cad-inspector {
+  display: none; flex-direction: column; gap: 0.45rem; padding: 0.9rem;
+  background: #F2F3F5; font: 500 0.7rem/1.2 var(--font-mono);
+  @media (min-width: 1024px) { display: flex; }
+}
+.cad-tree { border-right: 1px solid rgba(0,0,0,0.08); }
+.cad-inspector { border-left: 1px solid rgba(0,0,0,0.08); gap: 0.65rem; }
+.cad-tree__lbl { font: 700 0.62rem/1 var(--font-mono); text-transform: uppercase; letter-spacing: 0.08em; color: #5C5F66; margin-bottom: 0.2rem; }
+.cad-tree__row {
+  display: flex; align-items: center; gap: 0.45rem; padding: 0.3rem 0.45rem; border-radius: 4px; color: #6D6F78;
+  i { width: 6px; height: 6px; border-radius: 999px; background: #B5BAC1; flex-shrink: 0; }
+  &.is-lit { background: rgba(88, 101, 242, 0.12); color: #1E1F22; i { background: #5865F2; } }
+}
+.cad-kv { display: flex; justify-content: space-between; border-bottom: 1px solid rgba(0,0,0,0.08); padding-bottom: 0.4rem; span { color: #5C5F66; } strong { color: #1E1F22; } }
+.cad-cta { margin-top: auto; text-align: center; padding: 0.55rem 0.75rem; border-radius: 6px; background: #5865F2; color: #FFFFFF; font-weight: 700; text-decoration: none; &:hover { background: #4752C4; } }
+
+.cad-stage {
+  padding: 0.75rem;
+  display: flex; align-items: center; justify-content: center;
+  background-image: radial-gradient(rgba(30, 31, 34, 0.12) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+.cad-svg { width: 100%; max-height: 360px; height: auto; }
+
+.cad-track { display: flex; align-items: center; gap: 0.75rem; padding: 0.6rem 1rem; background: #E3E5E8; border-top: 1px solid rgba(0,0,0,0.08); }
+.cad-track__bar { flex: 1; height: 8px; border-radius: 999px; background: rgba(0,0,0,0.1); overflow: hidden; span { display: block; height: 100%; background: #5865F2; border-radius: 999px; } }
+.cad-track__pct { font: 700 0.66rem/1 var(--font-mono); color: #4E5058; width: 2.5rem; text-align: right; font-variant-numeric: tabular-nums; }
 
 /* Footer */
 .footer-wrap { max-width: 1400px; margin: 0 auto; padding: 0 2.5rem; }

@@ -15,6 +15,7 @@
         <span class="sat sat-rag">RAG</span>
         <span class="sat sat-mcp">MCP</span>
         <span class="sat sat-gpu">GPU</span>
+        <span class="sat sat-sha">SHA</span>
       </div>
 
       <!-- CHAPTER 01: HERO -->
@@ -47,10 +48,24 @@
         </div>
       </div>
 
-      <!-- CHAPTER 02: HYBRID RAG (LEFT) -->
+      <!-- CHAPTER 02: AGENT HARNESS & SHA-256 AUDIT (RIGHT) -->
+      <div class="chapter ch-harness">
+        <div class="ch-panel ch-panel--right" style="--c: #5865F2;">
+          <span class="mono-tag" style="color: #B5BAC1;"><span class="mono-dot" style="--dot-color: #5865F2;"></span>02 / Harness &amp; Audit Chain</span>
+          <h2 class="ch-title">Every action verified.</h2>
+          <p class="ch-desc">
+            Lifecycle hooks redact PII before inference. Progressive markdown skills load on keyword match. Loop guards trip on doom-loops or Redis cancel flags, writing every span to a SHA-256 hash chain.
+          </p>
+          <pre class="ch-code"><code>plan = compile_graph_json(agent.graph_json)
+guard = LoopGuard(max_steps=8, cancel_check=fn)
+verify_chain(spans)  # valid: true</code></pre>
+        </div>
+      </div>
+
+      <!-- CHAPTER 03: HYBRID RAG (LEFT) -->
       <div class="chapter ch-rag">
         <div class="ch-panel ch-panel--left" style="--c: #7983F5;">
-          <span class="mono-tag" style="color: #B5BAC1;"><span class="mono-dot" style="--dot-color: #7983F5;"></span>02 / Hybrid RAG</span>
+          <span class="mono-tag" style="color: #B5BAC1;"><span class="mono-dot" style="--dot-color: #7983F5;"></span>03 / Hybrid RAG</span>
           <h2 class="ch-title">Dense + lexical recall.</h2>
           <p class="ch-desc">
             Fuses <code>pgvector</code> HNSW embeddings with Postgres GIN BM25 via Reciprocal Rank Fusion and EmbedRoute reranking, emitting source citations over WebSocket.
@@ -64,29 +79,27 @@ ranked = rerank_documents(q, docs, top_n=3)</code></pre>
         </div>
       </div>
 
-      <!-- CHAPTER 03: MCP & SANDBOX (RIGHT) -->
+      <!-- CHAPTER 04: MCP & SANDBOX (RIGHT) -->
       <div class="chapter ch-mcp">
         <div class="ch-panel ch-panel--right" style="--c: #949CF7;">
-          <span class="mono-tag" style="color: #B5BAC1;"><span class="mono-dot" style="--dot-color: #949CF7;"></span>03 / MCP &amp; Sandbox</span>
+          <span class="mono-tag" style="color: #B5BAC1;"><span class="mono-dot" style="--dot-color: #949CF7;"></span>04 / MCP &amp; Sandbox</span>
           <h2 class="ch-title">Isolated tools. Open protocol.</h2>
           <p class="ch-desc">
-            AST validation blocks dunder traversal, forbidden imports, and <code>__builtins__</code>. Discover public MCP servers from the official registry or connect self-hosted endpoints with approval gates.
+            AST validation blocks dunder traversal, forbidden imports, and <code>__builtins__</code>. Discover public MCP servers from the official registry, run live JSON tests, and gate calls with HITL approvals.
           </p>
-          <pre class="ch-code"><code>client = HttpMcpClient(
-  endpoint_url=server.url,
-  auth_header=decrypt(server.auth)
-)
-info, tools = client.discover_tools()</code></pre>
+          <pre class="ch-code"><code>POST /mcp/servers/&#123;id&#125;/call
+&#123; "tool_name": "search", "arguments": &#123;&#125; &#125;
+POST /webhooks/&#123;id&#125;  # X-Mnemos-Signature</code></pre>
         </div>
       </div>
 
-      <!-- CHAPTER 04: EMBEDROUTE GPU (CRISP LIGHT SLATE BAND) -->
+      <!-- CHAPTER 05: EMBEDROUTE GPU (CRISP LIGHT SLATE BAND) -->
       <div class="chapter ch-gpu">
         <div class="ch-panel ch-panel--left ch-panel--stone">
-          <span class="mono-tag" style="color: #5C5E66;"><span class="mono-dot" style="--dot-color: #23A55A;"></span>04 / Zero-CUDA Runtime</span>
+          <span class="mono-tag" style="color: #5C5E66;"><span class="mono-dot" style="--dot-color: #23A55A;"></span>05 / Zero-CUDA Runtime</span>
           <h2 class="ch-title" style="color: #060607;">Runs on any GPU.</h2>
           <p class="ch-desc" style="color: #313338;">
-            One Rust + wgpu sidecar handles 384d embeddings, reranking, and routing on Vulkan, DX12, or Metal. Select a layer below to inspect it.
+            One Rust + wgpu sidecar handles 384d embeddings, reranking, and routing on Vulkan, DX12, or Metal. Pull quantized Ollama models directly from Settings.
           </p>
 
           <div class="bundle-bar">
@@ -118,13 +131,13 @@ info, tools = client.discover_tools()</code></pre>
         </div>
       </div>
 
-      <!-- CHAPTER 05: DEPLOY & LAUNCH (CENTER) -->
+      <!-- CHAPTER 06: DEPLOY & LAUNCH (CENTER) -->
       <div class="chapter ch-deploy">
         <div class="deploy-card">
-          <span class="mono-tag mb-3" style="color: #B5BAC1;"><span class="mono-dot" style="--dot-color: #23A55A;"></span>05 / Ready</span>
+          <span class="mono-tag mb-3" style="color: #B5BAC1;"><span class="mono-dot" style="--dot-color: #23A55A;"></span>06 / Ready</span>
           <h2 class="deploy-title">Start orchestrating.</h2>
           <p class="deploy-desc">
-            Launch Postgres, Redis, EmbedRoute, FastAPI, and the Angular studio locally with zero API keys.
+            Launch Postgres, Redis, EmbedRoute, FastAPI, Celery, and the Angular studio locally with zero API keys or export agents as <code>mnemos-pack.json</code>.
           </p>
           <div class="deploy-actions">
             <a routerLink="/workspace" class="ui-primary deploy-btn">Open Workspace →</a>
@@ -155,6 +168,70 @@ info, tools = client.discover_tools()</code></pre>
         </div>
       </div>
 
+    </div>
+  </section>
+
+  <!-- ANIME.JS-INSPIRED LIGHT CAD VISUAL BUILDER TOOLBOX (Single Angular App!) -->
+  <section #cadSection class="cad-band">
+    <div class="cad-wrap">
+      <div class="cad-head">
+        <span class="mono-tag" style="color: #5865F2;"><span class="mono-dot" style="--dot-color: #5865F2;"></span>Visual Builder + Harness Studio</span>
+        <h2 class="cad-title">The complete agent toolbox.</h2>
+        <p class="cad-sub">Wire triggers, hooks, skills, RAG, MCP tools, and loop guards on one live SVG canvas with real-time node highlighting.</p>
+      </div>
+
+      <div class="cad-window">
+        <div class="cad-chrome">
+          <div class="cad-dots"><span></span><span></span><span></span></div>
+          <div class="cad-url">localhost:4200/agents/create</div>
+          <div class="cad-ms">{{ cadPlayheadMs }} ms</div>
+        </div>
+
+        <div class="cad-body">
+          <div class="cad-tree">
+            <div class="cad-tree__lbl">Graph Nodes</div>
+            <div *ngFor="let item of cadNodes; let idx = index" class="cad-tree__row" [class.is-lit]="cadProgress > idx * 0.11">
+              <i></i><span>{{ item }}</span>
+            </div>
+          </div>
+
+          <div class="cad-stage">
+            <svg viewBox="0 0 700 360" class="cad-svg" aria-hidden="true">
+              <g [attr.transform]="'rotate(' + cadTilt + ' 350 180)'">
+                <ellipse cx="350" cy="180" rx="86" ry="86" fill="#FFFFFF" stroke="#1E1F22" stroke-width="1.8" />
+                <ellipse cx="350" cy="180" rx="68" ry="68" fill="none" stroke="#5865F2" stroke-width="1.4" stroke-dasharray="6 4" />
+                <ellipse cx="350" cy="180" rx="46" ry="46" fill="#F2F3F5" stroke="#1E1F22" stroke-width="1.2" />
+                <ellipse cx="350" cy="180" rx="16" ry="16" fill="#5865F2" />
+                <ellipse cx="350" cy="180" rx="86" ry="26" fill="none" stroke="#1E1F22" stroke-opacity="0.16" transform="rotate(0 350 180)" />
+                <ellipse cx="350" cy="180" rx="86" ry="26" fill="none" stroke="#1E1F22" stroke-opacity="0.16" transform="rotate(45 350 180)" />
+                <ellipse cx="350" cy="180" rx="86" ry="26" fill="none" stroke="#1E1F22" stroke-opacity="0.16" transform="rotate(90 350 180)" />
+                <ellipse cx="350" cy="180" rx="86" ry="26" fill="none" stroke="#1E1F22" stroke-opacity="0.16" transform="rotate(135 350 180)" />
+              </g>
+              <g *ngFor="let l of cadLeftCallouts">
+                <path [attr.d]="l.d" fill="none" stroke="#5865F2" stroke-width="1.4" pathLength="1000" stroke-dasharray="1000" [attr.stroke-dashoffset]="cadLineOffset" />
+                <circle [attr.cx]="l.cx" [attr.cy]="l.cy" r="3" fill="#5865F2" [attr.opacity]="cadProgress > 0.2 ? 1 : 0" />
+                <text x="134" [attr.y]="l.ty" text-anchor="end" fill="#1E1F22" font-size="11" font-family="var(--font-mono)" font-weight="700">{{ l.text }}</text>
+              </g>
+              <g *ngFor="let r of cadRightCallouts">
+                <path [attr.d]="r.d" fill="none" stroke="#23A55A" stroke-width="1.4" pathLength="1000" stroke-dasharray="1000" [attr.stroke-dashoffset]="cadLineOffset" />
+                <circle [attr.cx]="r.cx" [attr.cy]="r.cy" r="3" fill="#23A55A" [attr.opacity]="cadProgress > 0.2 ? 1 : 0" />
+                <text x="566" [attr.y]="r.ty" text-anchor="start" fill="#1E1F22" font-size="11" font-family="var(--font-mono)" font-weight="700">{{ r.text }}</text>
+              </g>
+            </svg>
+          </div>
+
+          <div class="cad-inspector">
+            <div class="cad-tree__lbl">Loop Guard</div>
+            <div class="cad-kv" *ngFor="let kv of cadSpecs"><span>{{ kv.k }}</span><strong>{{ kv.v }}</strong></div>
+            <a routerLink="/agents/create" class="cad-cta">Open Builder →</a>
+          </div>
+        </div>
+
+        <div class="cad-track">
+          <div class="cad-track__bar"><span [style.width.%]="cadProgress * 100"></span></div>
+          <span class="cad-track__pct">{{ cadPct }}%</span>
+        </div>
+      </div>
     </div>
   </section>
 
