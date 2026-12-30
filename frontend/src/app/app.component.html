@@ -48,7 +48,7 @@
               class="app-header__icon-btn"
               [attr.aria-label]="embedrouteStatusLabel"
               [title]="embedrouteStatusLabel">
-              <span [ngClass]="embedrouteOnline ? 'status-dot-success' : 'status-dot-danger'" class="w-2 h-2 rounded-full inline-block"></span>
+              <span [ngClass]="!embedrouteChecked ? 'bg-[#949BA4] animate-pulse' : (embedrouteOnline ? 'status-dot-success' : 'status-dot-danger')" class="w-2 h-2 rounded-full inline-block"></span>
             </button>
             <div *ngIf="showRuntimeDropdown" class="absolute right-0 mt-2 w-72 card p-3 z-30">
               <div class="mono-tag"><span class="mono-dot" [style.--dot-color]="embedrouteOnline ? '#23A55A' : '#DA373C'"></span>Local GPU Runtime</div>

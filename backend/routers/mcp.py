@@ -70,11 +70,11 @@ MCP_REGISTRY_URL = "https://registry.modelcontextprotocol.io/v0.1/servers"
 @router.get("/registry")
 async def discover_mcp_registry(
     search: str = Query(default="", max_length=120),
-    limit: int = Query(default=24, ge=1, le=50),
+    limit: int = Query(default=48, ge=1, le=100),
     cursor: str = Query(default="", max_length=200),
     current_user: models.User = Depends(require_organization),
 ):
-    """Query the official MCP Registry for public streamable-http servers."""
+    """Query the official MCP Registry for unique latest public streamable-http servers."""
     params: dict[str, str | int] = {"limit": limit}
     trimmed = search.strip()
     if len(trimmed) >= 3:
@@ -94,7 +94,7 @@ async def discover_mcp_registry(
         )
 
     raw_items = payload.get("servers") or []
-    discovered = []
+    by_name: dict[str, dict] = {}
     seen_urls: set[str] = set()
     for item in raw_items:
         srv = item.get("server") or {}
@@ -111,24 +111,30 @@ async def discover_mcp_registry(
         if not http_remote:
             continue
         url = str(http_remote["url"]).strip()
-        if url in seen_urls:
-            continue
-        seen_urls.add(url)
+        name = str(srv.get("name", "")).strip() or url
         meta = (item.get("_meta") or {}).get("io.modelcontextprotocol.registry/official") or {}
-        discovered.append(
-            {
-                "name": srv.get("name", ""),
-                "title": srv.get("title") or srv.get("name", "MCP Server"),
-                "description": srv.get("description") or "",
-                "version": srv.get("version") or "latest",
-                "endpoint_url": url,
-                "transport": str(http_remote.get("type") or "streamable-http"),
-                "website_url": srv.get("websiteUrl") or "",
-                "status": meta.get("status") or "active",
-                "is_latest": bool(meta.get("isLatest", True)),
-            }
-        )
+        is_latest = bool(meta.get("isLatest", True))
 
+        existing = by_name.get(name)
+        if existing and existing["is_latest"] and not is_latest:
+            continue
+        if not existing and url in seen_urls:
+            continue
+
+        seen_urls.add(url)
+        by_name[name] = {
+            "name": name,
+            "title": srv.get("title") or name,
+            "description": srv.get("description") or "",
+            "version": srv.get("version") or "latest",
+            "endpoint_url": url,
+            "transport": str(http_remote.get("type") or "streamable-http"),
+            "website_url": srv.get("websiteUrl") or "",
+            "status": meta.get("status") or "active",
+            "is_latest": is_latest,
+        }
+
+    discovered = list(by_name.values())
     metadata = payload.get("metadata") or {}
     return {
         "servers": discovered,

@@ -26,6 +26,7 @@ export class AppComponent implements OnInit, OnDestroy {
   private theme = inject(ThemeService);
   private themeSub: Subscription | null = null;
   embedrouteOnline: boolean = false;
+  embedrouteChecked: boolean = false;
   embedrouteStatusLabel: string = 'Checking runtime…';
   private orgIdSub: Subscription | null = null;
   showRuntimeDropdown: boolean = false;
@@ -74,6 +75,7 @@ export class AppComponent implements OnInit, OnDestroy {
       if (orgId) {
         this.api.getProviders().subscribe({
           next: (res: any) => {
+            this.embedrouteChecked = true;
             this.embedrouteInfo = res?.embedroute || null;
             this.embedrouteOnline = this.embedrouteInfo?.status === 'online';
             this.embedrouteStatusLabel = this.embedrouteOnline
@@ -81,15 +83,17 @@ export class AppComponent implements OnInit, OnDestroy {
               : `EmbedRoute ${this.embedrouteInfo?.status || 'offline'}`;
           },
           error: () => {
+            this.embedrouteChecked = true;
             this.embedrouteInfo = null;
             this.embedrouteOnline = false;
             this.embedrouteStatusLabel = 'Local runtime unreachable';
           }
         });
       } else {
+        this.embedrouteChecked = false;
         this.embedrouteInfo = null;
         this.embedrouteOnline = false;
-        this.embedrouteStatusLabel = 'No organization selected';
+        this.embedrouteStatusLabel = 'Checking runtime…';
       }
     });
   }

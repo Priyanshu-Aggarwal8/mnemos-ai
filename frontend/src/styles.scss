@@ -527,6 +527,13 @@ pre {
   }
 }
 
+.wb-sticky {
+  @media (min-width: 1024px) {
+    position: sticky;
+    top: 1.5rem;
+  }
+}
+
 .wb-panel {
   --wb-pad: clamp(1.2rem, 1.8vw, 1.6rem);
   background: var(--bg-panel);
@@ -730,20 +737,45 @@ pre {
   }
 }
 
-/* Footer */
+/* Footer — balanced 4-col desktop, brand + 3-col tablet, brand + 2-col mobile */
 .app-footer {
   flex-shrink: 0;
   border-top: 1px solid #2B2D31;
   background: #1E1F22;
   color: #DBDEE1;
-  padding: 2.5rem 0 1.5rem;
+  padding: 2.25rem 0 1.5rem;
 }
 
 .app-footer__grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-  gap: 2rem;
-  padding-bottom: 2rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.5rem 1.25rem;
+  padding-bottom: 1.75rem;
+}
+
+.app-footer__grid > :first-child {
+  grid-column: 1 / -1;
+  padding-bottom: 0.25rem;
+}
+
+@media (min-width: 640px) {
+  .app-footer__grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1.75rem 1.5rem;
+  }
+}
+
+@media (min-width: 960px) {
+  .app-footer__grid {
+    grid-template-columns: minmax(240px, 1.7fr) repeat(3, minmax(120px, 1fr));
+    gap: 2rem;
+    padding-bottom: 2rem;
+  }
+
+  .app-footer__grid > :first-child {
+    grid-column: auto;
+    padding-bottom: 0;
+  }
 }
 
 .app-footer__heading {

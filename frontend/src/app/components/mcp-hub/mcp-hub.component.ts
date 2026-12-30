@@ -13,6 +13,8 @@ import { ToastService } from '../../services/toast.service';
   styleUrl: './mcp-hub.component.scss'
 })
 export class McpHubComponent implements OnInit {
+  activeTab: 'directory' | 'registered' | 'custom' = 'directory';
+
   // Official MCP Registry Discovery
   registryQuery = '';
   registryServers: McpRegistryServer[] = [];
@@ -59,12 +61,19 @@ export class McpHubComponent implements OnInit {
   searchRegistry(cursor: string = ''): void {
     this.registryLoading = true;
     this.registryError = '';
-    this.api.getMcpRegistry(this.registryQuery, 24, cursor).subscribe({
+    this.api.getMcpRegistry(this.registryQuery, 48, cursor).subscribe({
       next: (res) => {
         this.registryLoading = false;
-        this.registryServers = cursor
-          ? [...this.registryServers, ...(res.servers || [])]
-          : (res.servers || []);
+        const incoming = res.servers || [];
+        if (cursor) {
+          const seen = new Set(this.registryServers.map((s) => s.name));
+          this.registryServers = [
+            ...this.registryServers,
+            ...incoming.filter((s) => !seen.has(s.name))
+          ];
+        } else {
+          this.registryServers = incoming;
+        }
         this.nextCursor = res.next_cursor || null;
       },
       error: (err) => {
@@ -126,6 +135,7 @@ export class McpHubComponent implements OnInit {
           this.mcpRequiresApproval = true;
           this.toast.push('MCP server registered', 'success');
           this.loadMcpServers();
+          this.activeTab = 'registered';
         },
         error: (err) => {
           this.isSavingMcp = false;

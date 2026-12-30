@@ -3,63 +3,76 @@
     <header class="page-header">
       <div class="page-header__copy">
         <span class="mono-tag"><span class="mono-dot"></span>Model Context Protocol</span>
-        <h1 class="page-title">MCP Servers &amp; Registry</h1>
-        <p class="page-subtitle">Discover public Streamable HTTP servers from the official MCP Registry or register self-hosted endpoints for your agents.</p>
+        <h1 class="page-title">MCP Servers</h1>
+        <p class="page-subtitle">Browse public Streamable HTTP servers from the official MCP Registry, inspect discovered tools, or connect self-hosted endpoints.</p>
       </div>
       <div class="flex items-center gap-2 flex-shrink-0">
-        <a routerLink="/tools/create" class="btn-secondary py-2 px-3">Python Sandbox</a>
+        <button type="button" (click)="activeTab = 'custom'" class="btn-accent py-2 px-3.5">+ Add Endpoint</button>
         <a routerLink="/workspace" class="btn-ghost">← Workspace</a>
       </div>
     </header>
 
-    <div class="wb-stats">
-      <div class="wb-stat">
-        <span class="wb-stat__lbl">Registered Servers</span>
-        <span class="wb-stat__val">{{ mcpServers.length }}</span>
+    <!-- Single-row Tab Bar + Compact Inline Metrics (shadcn / Linear pattern — zero dead columns!) -->
+    <div class="mcp-bar">
+      <div class="mcp-tabs" role="tablist" aria-label="MCP views">
+        <button
+          type="button"
+          role="tab"
+          [attr.aria-selected]="activeTab === 'directory'"
+          class="mcp-tab"
+          [class.is-active]="activeTab === 'directory'"
+          (click)="activeTab = 'directory'">
+          Directory
+          <span class="mcp-tab__count">{{ registryServers.length }}</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          [attr.aria-selected]="activeTab === 'registered'"
+          class="mcp-tab"
+          [class.is-active]="activeTab === 'registered'"
+          (click)="activeTab = 'registered'">
+          Registered
+          <span class="mcp-tab__count">{{ mcpServers.length }}</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          [attr.aria-selected]="activeTab === 'custom'"
+          class="mcp-tab"
+          [class.is-active]="activeTab === 'custom'"
+          (click)="activeTab = 'custom'">
+          Add Custom
+        </button>
       </div>
-      <div class="wb-stat">
-        <span class="wb-stat__lbl">Active Connections</span>
-        <span class="wb-stat__val">{{ activeServerCount }}</span>
-      </div>
-      <div class="wb-stat">
-        <span class="wb-stat__lbl">Discovered Tools</span>
-        <span class="wb-stat__val">{{ totalDiscoveredTools }}</span>
-      </div>
-      <div class="wb-stat">
-        <span class="wb-stat__lbl">Registry Source</span>
-        <span class="wb-stat__val wb-stat__val--mono">registry.mcp.io</span>
+
+      <div class="mcp-meta" aria-label="MCP summary">
+        <span><strong>{{ activeServerCount }}</strong> active</span>
+        <span class="mcp-meta__sep">·</span>
+        <span><strong>{{ totalDiscoveredTools }}</strong> tools</span>
+        <span class="mcp-meta__sep hidden sm:inline">·</span>
+        <span class="hidden sm:inline muted">registry.modelcontextprotocol.io</span>
       </div>
     </div>
 
-    <div class="wb-grid-2">
-      <!-- LEFT: LIVE OFFICIAL MCP REGISTRY DISCOVERY -->
-      <section class="wb-panel space-y-4">
-        <div class="wb-panel__head">
-          <div>
-            <span class="mono-tag"><span class="mono-dot"></span>Official Directory</span>
-            <h2 class="wb-panel__title">Discover MCP Servers</h2>
-            <p class="wb-panel__desc">Live catalog of public Streamable HTTP servers ready to register.</p>
-          </div>
-          <button type="button" (click)="searchRegistry()" [disabled]="registryLoading" class="btn-secondary py-1.5 px-3">
-            {{ registryLoading ? 'Loading…' : 'Refresh' }}
-          </button>
-        </div>
-
-        <form class="flex gap-2" (ngSubmit)="searchRegistry()">
+    <!-- TAB 1: FULL-WIDTH BALANCED DIRECTORY -->
+    <section *ngIf="activeTab === 'directory'" class="space-y-4">
+      <div class="mcp-toolbar">
+        <form class="mcp-search-form" (ngSubmit)="searchRegistry()">
           <input
             type="search"
             name="mcp-search"
             [(ngModel)]="registryQuery"
-            placeholder="Search servers (min 3 chars, e.g. github, postgres)…"
+            placeholder="Search registry (min 3 chars, e.g. github, postgres)…"
             class="input-field"
             autocomplete="off"
           />
           <button type="submit" [disabled]="registryLoading" class="btn-accent px-4 flex-shrink-0">
-            Search
+            {{ registryLoading ? 'Searching…' : 'Search' }}
           </button>
         </form>
 
-        <div class="flex flex-wrap gap-1.5">
+        <div class="mcp-filters">
           <button
             *ngFor="let term of quickFilters"
             type="button"
@@ -68,162 +81,150 @@
             (click)="applyQuickFilter(term)">
             {{ term }}
           </button>
-          <button
-            *ngIf="registryQuery"
-            type="button"
-            class="mcp-filter"
-            (click)="applyQuickFilter('')">
-            Clear
-          </button>
+          <button *ngIf="registryQuery" type="button" class="mcp-filter" (click)="applyQuickFilter('')">Clear</button>
+          <button type="button" (click)="searchRegistry()" [disabled]="registryLoading" class="mcp-filter" title="Refresh registry">↻</button>
         </div>
+      </div>
 
-        <div *ngIf="registryError" class="error-box" role="alert">{{ registryError }}</div>
+      <div *ngIf="registryError" class="error-box" role="alert">{{ registryError }}</div>
 
-        <div *ngIf="registryLoading && registryServers.length === 0" class="info-tile text-xs muted font-mono">
-          Querying registry.modelcontextprotocol.io…
-        </div>
+      <div *ngIf="registryLoading && registryServers.length === 0" class="mcp-empty">
+        Querying registry.modelcontextprotocol.io…
+      </div>
 
-        <div *ngIf="!registryLoading && registryServers.length === 0 && !registryError" class="info-tile text-xs muted font-mono">
-          No remote Streamable HTTP MCP servers matched your search.
-        </div>
+      <div *ngIf="!registryLoading && registryServers.length === 0 && !registryError" class="mcp-empty">
+        No remote Streamable HTTP MCP servers matched your search.
+      </div>
 
-        <div class="mcp-grid" *ngIf="registryServers.length > 0">
-          <article *ngFor="let item of registryServers" class="mcp-card">
-            <div class="mcp-card__top">
-              <div class="min-w-0">
-                <h3 class="mcp-card__title truncate">{{ item.title }}</h3>
-                <div class="mcp-card__ns truncate">{{ item.name }}</div>
-              </div>
-              <span class="mcp-pill">v{{ item.version }}</span>
+      <div class="mcp-grid" *ngIf="registryServers.length > 0">
+        <article *ngFor="let item of registryServers" class="mcp-card">
+          <div class="mcp-card__top">
+            <div class="min-w-0">
+              <h3 class="mcp-card__title truncate" [title]="item.title">{{ item.title }}</h3>
+              <div class="mcp-card__ns truncate" [title]="item.name">{{ item.name }}</div>
             </div>
+            <span class="mcp-pill">v{{ item.version }}</span>
+          </div>
 
-            <p class="mcp-card__desc">{{ item.description || 'Remote MCP tool server.' }}</p>
+          <p class="mcp-card__desc">{{ item.description || 'Remote MCP tool server exposing callable tools via HTTP.' }}</p>
 
-            <div class="mcp-card__url truncate" [title]="item.endpoint_url">{{ item.endpoint_url }}</div>
+          <div class="mcp-card__endpoint truncate" [title]="item.endpoint_url">{{ item.endpoint_url }}</div>
 
-            <div class="mcp-card__foot">
-              <span class="mcp-pill mcp-pill--muted">{{ item.transport }}</span>
-              <div class="flex items-center gap-2">
-                <a *ngIf="item.website_url" [href]="item.website_url" target="_blank" rel="noopener" class="btn-ghost py-1 px-2.5 text-xs">Docs</a>
-                <button
-                  type="button"
-                  (click)="installFromRegistry(item)"
-                  [disabled]="isInstalled(item.endpoint_url) || installingUrl === item.endpoint_url"
-                  class="btn-accent py-1 px-3 text-xs">
-                  {{ isInstalled(item.endpoint_url) ? 'Registered' : (installingUrl === item.endpoint_url ? 'Adding…' : 'Install') }}
-                </button>
-              </div>
+          <div class="mcp-card__foot">
+            <span class="mcp-pill mcp-pill--muted">{{ item.transport }}</span>
+            <div class="flex items-center gap-2">
+              <a *ngIf="item.website_url" [href]="item.website_url" target="_blank" rel="noopener" class="btn-ghost py-1 px-2.5 text-xs">Docs</a>
+              <button
+                type="button"
+                (click)="installFromRegistry(item)"
+                [disabled]="isInstalled(item.endpoint_url) || installingUrl === item.endpoint_url"
+                class="btn-accent py-1 px-3 text-xs">
+                {{ isInstalled(item.endpoint_url) ? 'Registered' : (installingUrl === item.endpoint_url ? 'Adding…' : 'Install') }}
+              </button>
             </div>
-          </article>
-        </div>
+          </div>
+        </article>
+      </div>
 
+      <div *ngIf="nextCursor && registryServers.length > 0" class="flex justify-center pt-2">
         <button
-          *ngIf="nextCursor && registryServers.length > 0"
           type="button"
           (click)="searchRegistry(nextCursor)"
           [disabled]="registryLoading"
-          class="btn-secondary w-full py-2">
+          class="btn-secondary py-2 px-6">
           {{ registryLoading ? 'Loading…' : 'Load More Servers' }}
         </button>
-      </section>
-
-      <!-- RIGHT: ORG SERVERS + MANUAL REGISTRATION -->
-      <div class="space-y-5">
-        <section class="wb-panel space-y-4">
-          <div class="wb-panel__head">
-            <div>
-              <span class="mono-tag"><span class="mono-dot" style="--dot-color: var(--success);"></span>Organization</span>
-              <h2 class="wb-panel__title">Registered Servers ({{ mcpServers.length }})</h2>
-              <p class="wb-panel__desc">Run Discover to fetch callable tools and bind servers to agents.</p>
-            </div>
-          </div>
-
-          <div *ngIf="mcpServers.length === 0" class="info-tile text-xs muted font-mono">
-            No MCP servers registered yet. Install one from the directory or add a custom URL below.
-          </div>
-
-          <div *ngIf="mcpServers.length > 0" class="space-y-3">
-            <div *ngFor="let server of mcpServers" class="info-tile space-y-2">
-              <div class="flex items-start justify-between gap-3 flex-wrap">
-                <div class="min-w-0 flex-1">
-                  <div class="flex items-center gap-2 flex-wrap">
-                    <div class="info-tile__value text-sm">{{ server.name }}</div>
-                    <span class="mcp-pill" [class.mcp-pill--ok]="server.status === 'active'" [class.mcp-pill--err]="server.status === 'error'">
-                      {{ server.status }}
-                    </span>
-                  </div>
-                  <div class="info-tile__meta font-mono text-xs truncate">{{ server.endpoint_url || server.transport }}</div>
-                </div>
-                <div class="flex items-center gap-2 flex-shrink-0">
-                  <button
-                    type="button"
-                    (click)="discoverMcp(server)"
-                    [disabled]="discoveringMcpId === server.id"
-                    class="btn-secondary py-1 px-2.5 text-xs">
-                    {{ discoveringMcpId === server.id ? 'Scanning…' : 'Discover' }}
-                  </button>
-                  <button
-                    type="button"
-                    (click)="deleteMcp(server)"
-                    class="btn-danger py-1 px-2.5 text-xs">
-                    Delete
-                  </button>
-                </div>
-              </div>
-
-              <div *ngIf="server.last_error" class="text-xs text-danger font-mono">{{ server.last_error }}</div>
-
-              <div class="flex flex-wrap items-center gap-1.5" *ngIf="server.discovered_tools.length > 0">
-                <span *ngFor="let t of server.discovered_tools" class="mcp-pill mcp-pill--muted font-mono">
-                  {{ t.name || t }}
-                </span>
-              </div>
-              <div *ngIf="server.discovered_tools.length === 0" class="text-xs muted font-mono">
-                0 tools discovered — click Discover to inspect endpoint.
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <section class="wb-panel space-y-4">
-          <div class="wb-panel__head">
-            <div>
-              <span class="mono-tag"><span class="mono-dot"></span>Self-Hosted</span>
-              <h2 class="wb-panel__title">Add Custom Endpoint</h2>
-              <p class="wb-panel__desc">Connect a local or private Streamable HTTP MCP server.</p>
-            </div>
-          </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label for="mcp-name" class="field-lbl">Server Name</label>
-              <input id="mcp-name" name="mcp-name" type="text" [(ngModel)]="mcpName" placeholder="e.g., Local Docs MCP…" class="input-field" autocomplete="off" />
-            </div>
-            <div>
-              <label for="mcp-url" class="field-lbl">Endpoint URL</label>
-              <input id="mcp-url" name="mcp-url" type="url" [(ngModel)]="mcpEndpointUrl" placeholder="https://example.com/mcp" class="input-field font-mono text-sm" autocomplete="off" spellcheck="false" />
-            </div>
-          </div>
-
-          <div>
-            <label for="mcp-auth" class="field-lbl">Authorization Header (Optional, Encrypted)</label>
-            <input id="mcp-auth" name="mcp-auth" type="password" [(ngModel)]="mcpAuthHeader" placeholder="Bearer …" class="input-field font-mono text-sm" autocomplete="new-password" />
-          </div>
-
-          <label class="flex items-center gap-2 text-xs text-default cursor-pointer">
-            <input type="checkbox" [(ngModel)]="mcpRequiresApproval" class="mcp-check" />
-            <span>Require human approval before executing tools from this server</span>
-          </label>
-
-          <button
-            type="button"
-            (click)="addMcpServer()"
-            [disabled]="!mcpName.trim() || !mcpEndpointUrl.trim() || isSavingMcp"
-            class="w-full py-2.5 px-4 btn-accent">
-            {{ isSavingMcp ? 'Registering…' : 'Register MCP Server' }}
-          </button>
-        </section>
       </div>
-    </div>
+    </section>
+
+    <!-- TAB 2: REGISTERED ORG SERVERS -->
+    <section *ngIf="activeTab === 'registered'" class="wb-panel">
+      <div class="wb-panel__head">
+        <div>
+          <h2 class="wb-panel__title">Organization MCP Servers</h2>
+          <p class="wb-panel__desc">Run Discover on any endpoint to inspect callable tools and bind it to agents.</p>
+        </div>
+        <button type="button" (click)="loadMcpServers()" class="btn-secondary py-1.5 px-3 text-xs">Refresh</button>
+      </div>
+
+      <div *ngIf="mcpServers.length === 0" class="mcp-empty">
+        <p class="mb-3">No MCP servers registered yet.</p>
+        <div class="flex justify-center gap-2">
+          <button type="button" (click)="activeTab = 'directory'" class="btn-accent py-1.5 px-3.5 text-xs">Browse Directory</button>
+          <button type="button" (click)="activeTab = 'custom'" class="btn-secondary py-1.5 px-3.5 text-xs">Add Custom URL</button>
+        </div>
+      </div>
+
+      <div *ngIf="mcpServers.length > 0" class="mcp-list">
+        <div *ngFor="let server of mcpServers" class="mcp-row">
+          <div class="min-w-0 flex-1 space-y-1.5">
+            <div class="flex items-center gap-2 flex-wrap">
+              <strong class="text-sm text-default">{{ server.name }}</strong>
+              <span class="mcp-pill" [class.mcp-pill--ok]="server.status === 'active'" [class.mcp-pill--err]="server.status === 'error'">
+                {{ server.status }}
+              </span>
+              <span class="mcp-pill mcp-pill--muted">{{ server.discovered_tools.length }} tool(s)</span>
+            </div>
+            <div class="font-mono text-xs muted truncate">{{ server.endpoint_url || server.transport }}</div>
+            <div *ngIf="server.last_error" class="text-xs text-danger font-mono">{{ server.last_error }}</div>
+            <div class="flex flex-wrap gap-1.5 pt-0.5" *ngIf="server.discovered_tools.length > 0">
+              <span *ngFor="let t of server.discovered_tools" class="mcp-pill mcp-pill--muted">{{ t.name || t }}</span>
+            </div>
+          </div>
+          <div class="flex items-center gap-2 flex-shrink-0">
+            <button
+              type="button"
+              (click)="discoverMcp(server)"
+              [disabled]="discoveringMcpId === server.id"
+              class="btn-secondary py-1.5 px-3 text-xs">
+              {{ discoveringMcpId === server.id ? 'Scanning…' : 'Discover Tools' }}
+            </button>
+            <button type="button" (click)="deleteMcp(server)" class="btn-danger py-1.5 px-3 text-xs">Delete</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: SELF-HOSTED CUSTOM ENDPOINT -->
+    <section *ngIf="activeTab === 'custom'" class="wb-panel max-w-2xl space-y-4">
+      <div class="wb-panel__head">
+        <div>
+          <h2 class="wb-panel__title">Connect Custom MCP Endpoint</h2>
+          <p class="wb-panel__desc">Register a local or private Streamable HTTP MCP server. Optional auth headers are encrypted with Fernet.</p>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+          <label for="mcp-name" class="field-lbl">Server Name</label>
+          <input id="mcp-name" name="mcp-name" type="text" [(ngModel)]="mcpName" placeholder="e.g., Local Docs MCP…" class="input-field" autocomplete="off" />
+        </div>
+        <div>
+          <label for="mcp-url" class="field-lbl">Endpoint URL</label>
+          <input id="mcp-url" name="mcp-url" type="url" [(ngModel)]="mcpEndpointUrl" placeholder="https://example.com/mcp" class="input-field font-mono text-sm" autocomplete="off" spellcheck="false" />
+        </div>
+      </div>
+
+      <div>
+        <label for="mcp-auth" class="field-lbl">Authorization Header (Optional)</label>
+        <input id="mcp-auth" name="mcp-auth" type="password" [(ngModel)]="mcpAuthHeader" placeholder="Bearer …" class="input-field font-mono text-sm" autocomplete="new-password" />
+      </div>
+
+      <label class="flex items-center gap-2 text-xs text-default cursor-pointer">
+        <input type="checkbox" [(ngModel)]="mcpRequiresApproval" class="mcp-check" />
+        <span>Require human approval before executing tools from this server</span>
+      </label>
+
+      <div class="flex items-center gap-2 pt-2">
+        <button
+          type="button"
+          (click)="addMcpServer()"
+          [disabled]="!mcpName.trim() || !mcpEndpointUrl.trim() || isSavingMcp"
+          class="btn-accent py-2.5 px-5">
+          {{ isSavingMcp ? 'Registering…' : 'Register MCP Server' }}
+        </button>
+        <button type="button" (click)="activeTab = 'directory'" class="btn-ghost py-2.5 px-4">Cancel</button>
+      </div>
+    </section>
   </div>
 </div>

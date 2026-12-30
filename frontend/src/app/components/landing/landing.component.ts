@@ -244,9 +244,9 @@ export class LandingComponent implements AfterViewInit, OnDestroy {
           duration: 1800
         }, 2500)
         .add('.sat-rag, .sat-mcp, .sat-gpu', { rotateZ: [-72, -195], duration: 1800 }, 2500)
-        .add('.ring-ext-2', { scale: [1, 1.38], opacity: [0.2, 0.95], duration: 1400 }, 2700)
-        .add('.sat-mcp', { x: [0, -28], y: [0, 22], opacity: [0.2, 1], scale: [0.7, 1.04], duration: 1400 }, 2800)
-        .add('.sat-gpu', { x: [0, 30], y: [0, 24], opacity: [0.2, 1], duration: 1300 }, 2900)
+        .add('.ring-ext-2', { scale: [1, 1.24], opacity: [0.2, 0.9], duration: 1400 }, 2700)
+        .add('.sat-mcp', { x: [0, -14], y: [0, -10], opacity: [0.2, 1], scale: [0.7, 1.0], duration: 1400 }, 2800)
+        .add('.sat-gpu', { x: [0, 18], y: [0, -8], opacity: [0.2, 1], duration: 1300 }, 2900)
         .add('.ch-mcp', { opacity: [0, 1], y: [60, 0], duration: 1100 }, 3150)
         .add('.ch-mcp', { opacity: [1, 0], y: [0, -60], duration: 850 }, 4800)
 
@@ -263,8 +263,8 @@ export class LandingComponent implements AfterViewInit, OnDestroy {
           duration: 1800
         }, 4900)
         .add('.sat-rag, .sat-mcp, .sat-gpu', { rotateZ: [-195, -300], duration: 1800 }, 4900)
-        .add('.ring-ext-1', { scale: [1.24, 1.12], duration: 1400 }, 5000)
-        .add('.ring-ext-2', { scale: [1.38, 1.18], duration: 1400 }, 5000)
+        .add('.ring-ext-1', { scale: [1.24, 1.08], duration: 1400 }, 5000)
+        .add('.ring-ext-2', { scale: [1.24, 1.12], duration: 1400 }, 5000)
         .add('.ch-gpu', { opacity: [0, 1], y: [60, 0], duration: 1100 }, 5400)
         .add('.ch-gpu', { opacity: [1, 0], y: [0, -56], duration: 850 }, 7250)
 
