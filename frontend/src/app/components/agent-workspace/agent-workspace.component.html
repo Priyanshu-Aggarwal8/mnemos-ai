@@ -1,267 +1,231 @@
-<div class="workbench">
+<div class="wb" [style.--agent-accent]="selectedAgentAccent">
 
-  <!-- ========================================================
-       COLUMN 1: LEFT TREE SIDEBAR (Anime.js docs-sidebar)
-       ======================================================== -->
-  <aside class="wb-sidebar" [class.is-collapsed]="leftCollapsed" [style.width.px]="leftCollapsed ? 0 : leftWidth">
-    <div class="wb-sidebar__switch-wrap">
-      <div class="wb-segmented" role="tablist">
-        <button type="button"
-                class="wb-segmented__btn"
-                [class.is-active]="sidebarMode === 'workspace'"
-                (click)="sidebarMode = 'workspace'">
-          Workspace
-        </button>
-        <button type="button"
-                class="wb-segmented__btn"
-                [class.is-active]="sidebarMode === 'registry'"
-                (click)="sidebarMode = 'registry'">
-          Registry
-        </button>
+  <!-- COLUMN 1: TREE SIDEBAR WITH SLIDING SEGMENTED SWITCH -->
+  <aside class="wb-side" [class.is-off]="leftCollapsed" [style.width.px]="leftCollapsed ? 0 : leftWidth">
+    <div class="wb-switch-wrap">
+      <div class="wb-seg" [class.is-right]="sidebarMode === 'registry'" role="tablist">
+        <span class="wb-seg__thumb" aria-hidden="true"></span>
+        <button type="button" [class.is-on]="sidebarMode === 'workspace'" (click)="sidebarMode = 'workspace'">Workspace</button>
+        <button type="button" [class.is-on]="sidebarMode === 'registry'" (click)="sidebarMode = 'registry'">Registry</button>
       </div>
     </div>
 
-    <nav class="wb-tree" *ngIf="sidebarMode === 'workspace'">
-      <div class="wb-chapter wb-chapter--active">
-        <div class="wb-chapter__label">Agents</div>
-        <ul class="wb-chapter__list">
-          <li *ngIf="agents.length === 0" class="wb-tree-empty">No agents yet</li>
-          <li *ngFor="let a of agents">
-            <button type="button"
-                    class="wb-tree-item"
-                    [class.is-current]="selectedAgentId === a.id"
-                    (click)="selectAgent(a.id)">
-              {{ a.name }}
-            </button>
-          </li>
-          <li>
-            <button type="button" class="wb-tree-item wb-tree-item--action" (click)="goToCreateAgent()">
-              + New agent
-            </button>
-          </li>
-        </ul>
-      </div>
+    <div class="wb-tree-pane">
+      <nav class="wb-tree" *ngIf="sidebarMode === 'workspace'">
+        <div class="wb-ch is-hot">
+          <div class="wb-ch__hd">Agents <span class="wb-ch__cnt">{{ agents.length }}</span></div>
+          <ul class="wb-ch__ul">
+            <li *ngIf="agents.length === 0" class="wb-empty">No agents yet</li>
+            <li *ngFor="let a of agents">
+              <button type="button" class="wb-it" [class.is-cur]="selectedAgentId === a.id" (click)="selectAgent(a.id)">
+                <span class="wb-pip" [style.background]="getAgentAccent(a)"></span>
+                <span class="truncate">{{ a.name }}</span>
+              </button>
+            </li>
+            <li><button type="button" class="wb-it is-add" (click)="goToCreateAgent()">+ New agent</button></li>
+          </ul>
+        </div>
 
-      <div class="wb-chapter">
-        <button type="button" class="wb-chapter__label" (click)="savedChatsPanelOpen = !savedChatsPanelOpen">
-          Saved Chats
-        </button>
-        <ul class="wb-chapter__list" *ngIf="savedChatsPanelOpen">
-          <li *ngIf="savedChats.length === 0" class="wb-tree-empty">Empty</li>
-          <li *ngFor="let c of savedChats" class="wb-tree-row">
-            <button type="button" class="wb-tree-item truncate" (click)="loadSavedChat(c)" [title]="c.title">
-              {{ c.title }}
-            </button>
-            <button type="button" class="wb-tree-del" (click)="deleteSavedChat(c)" title="Delete">×</button>
-          </li>
-        </ul>
-      </div>
+        <div class="wb-ch">
+          <button type="button" class="wb-ch__hd" (click)="savedChatsPanelOpen = !savedChatsPanelOpen">
+            Saved Chats <span class="wb-ch__cnt">{{ savedChats.length }}</span>
+          </button>
+          <div class="wb-fold" [class.is-open]="savedChatsPanelOpen">
+            <ul class="wb-ch__ul">
+              <li *ngIf="savedChats.length === 0" class="wb-empty">Empty</li>
+              <li *ngFor="let c of savedChats" class="wb-row">
+                <button type="button" class="wb-it truncate" (click)="loadSavedChat(c)" [title]="c.title">{{ c.title }}</button>
+                <button type="button" class="wb-del" (click)="deleteSavedChat(c)" title="Delete">×</button>
+              </li>
+            </ul>
+          </div>
+        </div>
 
-      <div class="wb-chapter">
-        <button type="button" class="wb-chapter__label" (click)="documentsPanelOpen = !documentsPanelOpen">
-          Documents
-        </button>
-        <ul class="wb-chapter__list" *ngIf="documentsPanelOpen">
-          <li *ngIf="documents.length === 0" class="wb-tree-empty">No PDFs indexed</li>
-          <li *ngFor="let d of documents" class="wb-tree-row">
-            <span class="wb-tree-item truncate" [title]="d.filename">{{ d.filename }}</span>
-            <button type="button" class="wb-tree-del" (click)="deleteDocument(d.filename)" title="Delete">×</button>
-          </li>
-        </ul>
-      </div>
-    </nav>
+        <div class="wb-ch">
+          <button type="button" class="wb-ch__hd" (click)="documentsPanelOpen = !documentsPanelOpen">
+            Knowledge PDFs <span class="wb-ch__cnt">{{ documents.length }}</span>
+          </button>
+          <div class="wb-fold" [class.is-open]="documentsPanelOpen">
+            <ul class="wb-ch__ul">
+              <li *ngIf="documents.length === 0" class="wb-empty">No PDFs indexed</li>
+              <li *ngFor="let d of documents" class="wb-row">
+                <span class="wb-it truncate" [title]="d.filename">{{ d.filename }}</span>
+                <button type="button" class="wb-del" (click)="deleteDocument(d.filename)" title="Delete">×</button>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </nav>
 
-    <nav class="wb-tree" *ngIf="sidebarMode === 'registry'">
-      <div class="wb-chapter wb-chapter--active">
-        <div class="wb-chapter__label">Tools &amp; MCP</div>
-        <ul class="wb-chapter__list">
-          <li *ngIf="customTools.length === 0" class="wb-tree-empty">No custom tools</li>
-          <li *ngFor="let t of customTools" class="wb-tree-row">
-            <span class="wb-tree-item truncate" [class.is-current]="isToolBoundToSelectedAgent(t.id)">
-              {{ t.name }}
-            </span>
-            <span *ngIf="isToolBoundToSelectedAgent(t.id)" class="wb-mini-dot"></span>
-          </li>
-          <li>
-            <button type="button" class="wb-tree-item wb-tree-item--action" (click)="goToCreateTools()">
-              + Manage tools
-            </button>
-          </li>
-        </ul>
-      </div>
-    </nav>
+      <nav class="wb-tree" *ngIf="sidebarMode === 'registry'">
+        <div class="wb-ch is-hot">
+          <div class="wb-ch__hd">Tools &amp; MCP <span class="wb-ch__cnt">{{ customTools.length }}</span></div>
+          <ul class="wb-ch__ul">
+            <li *ngIf="customTools.length === 0" class="wb-empty">No custom tools</li>
+            <li *ngFor="let t of customTools" class="wb-row">
+              <span class="wb-it truncate" [class.is-cur]="isToolBoundToSelectedAgent(t.id)">
+                <span class="wb-pip" [style.background]="t.runtime === 'gpu_worker' ? '#8DFF55' : '#B7FF54'"></span>
+                {{ t.name }}
+              </span>
+              <span *ngIf="t.runtime === 'gpu_worker'" class="wb-gpu-tag">GPU</span>
+            </li>
+            <li><button type="button" class="wb-it is-add" (click)="goToCreateTools()">+ Manage tools &amp; MCP</button></li>
+          </ul>
+        </div>
+      </nav>
+    </div>
 
-    <div class="wb-sidebar__footer">
-      <div class="wb-status-label">Runtime status</div>
-      <div class="wb-status-slot">
-        <span class="wb-status-dot" [class.is-ok]="hasActiveKey && selectedAgentId"></span>
-        <span *ngIf="hasActiveKey && selectedAgentId">READY · HNSW + BM25</span>
-        <span *ngIf="!hasActiveKey && orgId">BYOK KEY REQUIRED</span>
-        <span *ngIf="hasActiveKey && !selectedAgentId && orgId">SELECT AGENT</span>
-        <span *ngIf="!orgId">SETUP ORG IN SETTINGS</span>
+    <div class="wb-foot">
+      <div class="wb-foot__lbl">Runtime</div>
+      <div class="wb-foot__box">
+        <span class="wb-beacon" [class.is-ok]="hasActiveKey && selectedAgentId"></span>
+        <span>{{ hasActiveKey && selectedAgentId ? 'READY · HNSW+BM25' : (!orgId ? 'ORG REQUIRED' : (!hasActiveKey ? 'BYOK KEY MISSING' : 'SELECT AGENT')) }}</span>
       </div>
     </div>
   </aside>
 
-  <!-- Resize sash 1 -->
-  <div *ngIf="!leftCollapsed"
-       class="wb-sash"
-       [class.is-active]="isDragging && activeDragSide === 'left'"
-       (mousedown)="startLeftResize($event)"></div>
+  <div *ngIf="!leftCollapsed" class="wb-sash" [class.is-on]="isDragging && activeDragSide === 'left'" (mousedown)="startLeftResize($event)"></div>
 
-  <!-- ========================================================
-       COLUMN 2: MIDDLE OKLAB DOT-MATRIX PREVIEW RAIL
-       ======================================================== -->
-  <section class="wb-rail" [class.is-collapsed]="rightCollapsed" [style.width.px]="rightCollapsed ? 0 : rightWidth">
-    <div class="wb-rail__toolbar">
-      <input type="text"
-             [(ngModel)]="agentSearch"
-             placeholder="SEARCH"
-             class="wb-rail__search" />
-      <button type="button" class="wb-rail__icon" (click)="refreshTools()" title="Refresh">↻</button>
-      <button type="button" class="wb-rail__icon" (click)="saveCurrentChat()" title="Save chat">⤓</button>
-      <button type="button" class="wb-rail__icon" (click)="goToCreateAgent()" title="New agent">+</button>
+  <!-- COLUMN 2: MNEMOS-NATIVE AGENT TELEMETRY RAIL -->
+  <section class="wb-rail" [class.is-off]="rightCollapsed" [style.width.px]="rightCollapsed ? 0 : rightWidth">
+    <div class="wb-rail__bar">
+      <input type="text" [(ngModel)]="agentSearch" placeholder="FILTER AGENTS" class="wb-search" />
+      <button type="button" class="wb-ico" (click)="refreshTools()" title="Refresh">↻</button>
+      <button type="button" class="wb-ico" (click)="saveCurrentChat()" title="Save chat">⤓</button>
+      <button type="button" class="wb-ico" (click)="goToCreateAgent()" title="New agent">+</button>
     </div>
 
-    <div class="wb-rail__scroll">
-      <div *ngIf="filteredAgents.length === 0" class="wb-rail__empty">
-        <div class="wb-rail-card__title">NO AGENTS</div>
-        <div class="wb-rail-card__stub"><span></span></div>
-      </div>
-
-      <button *ngFor="let a of filteredAgents"
+    <div class="wb-rail__list">
+      <button *ngFor="let a of filteredAgents; let i = index"
               type="button"
-              class="wb-rail-card"
+              class="wb-card"
               [class.is-active]="selectedAgentId === a.id"
+              [class.is-running]="isExecuting && selectedAgentId === a.id"
+              [style.--c]="getAgentAccent(a)"
+              [style.animation-delay.ms]="i * 45"
               (click)="selectAgent(a.id)">
-        <span class="wb-rail-card__title">{{ a.name }}</span>
-
-        <div *ngIf="selectedAgentId === a.id" class="wb-dot-matrix" aria-hidden="true"></div>
-
-        <div *ngIf="selectedAgentId !== a.id" class="wb-rail-card__stub" aria-hidden="true">
-          <i></i>
+        <div class="wb-card__top">
+          <span class="wb-card__name">{{ a.name }}</span>
+          <span class="wb-card__prov">{{ a.provider || 'google' }}</span>
         </div>
 
-        <span class="wb-rail-card__meta">
-          {{ a.provider || 'google' }} · {{ a.model_name }}
-        </span>
+        <div class="wb-card__model">{{ a.model_name }}</div>
+
+        <!-- Live Mnemos capability telemetry strip (replaces static dot-matrix) -->
+        <div class="wb-telemetry">
+          <span class="wb-chip" [class.is-lit]="documents.length > 0">RAG {{ documents.length }}</span>
+          <span class="wb-chip" [class.is-lit]="(a.tool_ids?.length || 0) > 0">TOOLS {{ a.tool_ids?.length || 0 }}</span>
+          <span class="wb-chip" [class.is-lit]="(a.mcp_server_ids?.length || 0) > 0">MCP {{ a.mcp_server_ids?.length || 0 }}</span>
+          <span *ngIf="hasGpuTool(a)" class="wb-chip is-gpu">GPU</span>
+        </div>
+
+        <!-- Animated signal wave bars when active/executing -->
+        <div class="wb-wave" aria-hidden="true">
+          <i *ngFor="let b of [1,2,3,4,5,6,7,8,9,10,11,12]" [style.animation-delay.ms]="b * 70"></i>
+        </div>
       </button>
+
+      <div *ngIf="filteredAgents.length === 0" class="wb-rail__empty">
+        No matching agents.
+      </div>
     </div>
   </section>
 
-  <!-- Resize sash 2 -->
-  <div *ngIf="!rightCollapsed"
-       class="wb-sash"
-       [class.is-active]="isDragging && activeDragSide === 'right'"
-       (mousedown)="startRightResize($event)"></div>
+  <div *ngIf="!rightCollapsed" class="wb-sash" [class.is-on]="isDragging && activeDragSide === 'right'" (mousedown)="startRightResize($event)"></div>
 
-  <!-- ========================================================
-       COLUMN 3: RIGHT FLAT EDITORIAL CANVAS
-       ======================================================== -->
+  <!-- COLUMN 3: LIVE AGENT CONSOLE CANVAS -->
   <section class="wb-canvas">
     <div class="wb-canvas__scroll">
-      <div class="wb-article">
+      <div class="wb-console" [class.is-switching]="agentSwitchPulse">
 
-        <div *ngIf="errorMessage" class="wb-notice wb-notice--danger">
-          <span class="wb-notice__badge">SETUP</span>
+        <div *ngIf="errorMessage" class="wb-notice is-err">
+          <span class="wb-notice__tag">SETUP</span>
           <p>{{ errorMessage }}</p>
         </div>
 
-        <div class="wb-article__head">
-          <button type="button" class="wb-toggle-chip" (click)="toggleLeftPanel()">
-            {{ leftCollapsed ? 'Show sidebar' : 'Hide sidebar' }}
-          </button>
-          <button type="button" class="wb-toggle-chip" (click)="toggleRightPanel()">
-            {{ rightCollapsed ? 'Show rail' : 'Hide rail' }}
-          </button>
+        <div class="wb-topbar">
+          <div class="flex gap-2">
+            <button type="button" class="wb-mini" (click)="toggleLeftPanel()">{{ leftCollapsed ? '+ Sidebar' : '− Sidebar' }}</button>
+            <button type="button" class="wb-mini" (click)="toggleRightPanel()">{{ rightCollapsed ? '+ Rail' : '− Rail' }}</button>
+          </div>
+          <span class="wb-state" [attr.data-state]="lastExecutionStatus">
+            <i></i>{{ liveStatusLabel }}
+          </span>
         </div>
 
-        <h1 class="wb-article__title">
-          {{ selectedAgent?.name || 'Workspace' }}
-        </h1>
+        <h1 class="wb-title">{{ selectedAgent?.name || 'Agent Console' }}</h1>
+        <p class="wb-lead">{{ selectedAgent?.purpose || 'Select an agent from the telemetry rail to run hybrid RAG, sandboxed tools, and MCP calls.' }}</p>
 
-        <p class="wb-article__lead">
-          {{ selectedAgent?.purpose || 'Select an agent from the rail to begin orchestrating tools, documents, and memory.' }}
-        </p>
+        <!-- Live Execution Pipeline Trace Strip -->
+        <div class="wb-trace" role="status" aria-label="Execution pipeline trace">
+          <div *ngFor="let step of traceSteps; let i = index"
+               class="wb-step"
+               [attr.data-state]="step.state">
+            <span class="wb-step__idx">0{{ i + 1 }}</span>
+            <span class="wb-step__lbl">{{ step.label }}</span>
+            <span class="wb-step__bar"></span>
+          </div>
+        </div>
 
-        <!-- Overlapping INFO badge callout (exact Anime.js v5 notice.info motif) -->
-        <div *ngIf="selectedAgent" class="wb-notice wb-notice--info">
-          <span class="wb-notice__badge">INFO</span>
+        <!-- Tailored Agent Spec Callout (overlapping badge motif) -->
+        <div *ngIf="selectedAgent" class="wb-notice is-spec">
+          <span class="wb-notice__tag">AGENT SPEC</span>
           <p>
-            Running on <code>{{ selectedAgent.provider || 'google' }}</code> using
-            <code>{{ selectedAgent.model_name }}</code>.
+            Provider <code>{{ selectedAgent.provider || 'google' }}</code> · Model <code>{{ selectedAgent.model_name }}</code>
+            · RAG <code>{{ documents.length }} PDF(s)</code>
+            · MCP <code>{{ selectedAgentMcpCount }} server(s)</code>.
             <ng-container *ngIf="selectedAgentBoundToolNames.length > 0">
-              Bound tools:
-              <code *ngFor="let tn of selectedAgentBoundToolNames" class="ml-1">{{ tn }}</code>
+              Tools: <code *ngFor="let tn of selectedAgentBoundToolNames" class="ml-1">{{ tn }}</code>
             </ng-container>
             <ng-container *ngIf="selectedAgentBoundToolNames.length === 0">
-              No custom tools bound yet — <a (click)="goToCreateTools()" class="wb-inline-link">attach tools or MCP servers</a>.
+              <a (click)="goToCreateTools()" class="wb-link">Attach tools or MCP servers</a>.
             </ng-container>
           </p>
         </div>
 
-        <!-- Clean editorial message stream -->
+        <!-- Stream entries -->
         <div class="wb-stream">
           <article *ngFor="let msg of chatHistory"
-                   class="wb-entry"
-                   [class.wb-entry--user]="msg.role === 'user'"
-                   [class.wb-entry--agent]="msg.role === 'agent'"
-                   [class.wb-entry--system]="msg.role === 'system'">
-            <div class="wb-entry__role">{{ msg.role === 'user' ? 'PROMPT' : (msg.role === 'agent' ? 'RESPONSE' : 'SYSTEM') }}</div>
-            <div class="wb-entry__body" [class.animate-pulse]="msg.isStreaming" [innerHTML]="renderMessage(msg.content, msg.isStreaming)"></div>
-            <div *ngIf="msg.citations?.length" class="wb-citations">
-              <span *ngFor="let cite of msg.citations" class="wb-citation-chip">
-                {{ cite.filename }} · {{ cite.score }}
-              </span>
+                   class="wb-msg"
+                   [class.is-user]="msg.role === 'user'"
+                   [class.is-agent]="msg.role === 'agent'"
+                   [class.is-sys]="msg.role === 'system'">
+            <div class="wb-msg__role">{{ msg.role === 'user' ? 'PROMPT' : (msg.role === 'agent' ? (selectedAgent?.name || 'AGENT') : 'TRACE') }}</div>
+            <div class="wb-msg__body" [class.is-streaming]="msg.isStreaming" [innerHTML]="renderMessage(msg.content, msg.isStreaming)"></div>
+            <div *ngIf="msg.citations?.length" class="wb-cites">
+              <span *ngFor="let c of msg.citations" class="wb-cite">{{ c.filename }} · {{ c.score }}</span>
             </div>
           </article>
         </div>
       </div>
     </div>
 
-    <!-- Razor-sharp bottom composer -->
     <div class="wb-composer">
       <div *ngIf="isExecuting" class="busy-line" aria-hidden="true"></div>
-      <div class="wb-composer__inner">
+      <div class="wb-composer__in">
         <input #fileInput type="file" accept="application/pdf" (change)="onFileSelected($event)" hidden />
-        <button type="button" (click)="fileInput.click()" title="Upload PDF" class="wb-composer__btn">+</button>
-
-        <input type="text"
-               [(ngModel)]="prompt"
-               (keyup.enter)="submitPrompt()"
-               [disabled]="isExecuting || !canChat"
-               placeholder="Ask your agent..."
-               class="wb-composer__input" />
-
-        <button type="button"
-                (click)="submitPrompt()"
-                [disabled]="isExecuting || !prompt.trim() || !canChat"
-                class="wb-composer__send">
-          <span *ngIf="!isExecuting">Run ↵</span>
-          <span *ngIf="isExecuting">...</span>
+        <button type="button" (click)="fileInput.click()" title="Upload PDF" class="wb-btn-sq">+</button>
+        <input type="text" [(ngModel)]="prompt" (keyup.enter)="submitPrompt()" [disabled]="isExecuting || !canChat" placeholder="Send prompt to agent..." class="wb-input" />
+        <button type="button" (click)="submitPrompt()" [disabled]="isExecuting || !prompt.trim() || !canChat" class="wb-run">
+          <span>{{ isExecuting ? 'RUNNING' : 'RUN' }}</span>
+          <i *ngIf="!isExecuting">↵</i>
         </button>
       </div>
     </div>
   </section>
 
-  <!-- Human-in-the-loop tool approval -->
-  <div *ngIf="pendingApproval" class="approval-overlay" role="dialog" aria-modal="true" aria-labelledby="approval-title">
-    <div class="approval-modal">
-      <h3 id="approval-title" class="approval-modal__title">Tool execution approval</h3>
-      <p class="approval-modal__message">{{ pendingApproval.message }}</p>
-      <div class="approval-modal__meta">
-        <div><strong>Tool:</strong> {{ pendingApproval.tool_name }}</div>
-        <div><strong>Risk:</strong> {{ pendingApproval.risk_tier }}</div>
-        <div *ngIf="pendingApproval.args_preview" class="approval-modal__args">
-          <strong>Input preview:</strong>
-          <code>{{ pendingApproval.args_preview }}</code>
-        </div>
+  <!-- Animated HITL approval modal -->
+  <div *ngIf="pendingApproval" class="wb-ov" role="dialog" aria-modal="true" aria-labelledby="approval-title">
+    <div class="wb-modal">
+      <h3 id="approval-title" class="wb-modal__t">Tool execution approval</h3>
+      <p class="wb-modal__m">{{ pendingApproval.message }}</p>
+      <div class="wb-modal__meta">
+        <div><strong>Tool:</strong> {{ pendingApproval.tool_name }} · <strong>Risk:</strong> {{ pendingApproval.risk_tier }}</div>
+        <code *ngIf="pendingApproval.args_preview">{{ pendingApproval.args_preview }}</code>
       </div>
-      <div class="approval-modal__actions">
+      <div class="wb-modal__act">
         <button type="button" class="btn-danger py-2 px-4" [disabled]="isSubmittingApproval" (click)="respondToApproval(false)">Deny</button>
-        <button type="button" class="btn-accent py-2 px-4" [disabled]="isSubmittingApproval" (click)="respondToApproval(true)">
-          {{ isSubmittingApproval ? 'Submitting...' : 'Approve' }}
-        </button>
+        <button type="button" class="btn-accent py-2 px-4" [disabled]="isSubmittingApproval" (click)="respondToApproval(true)">{{ isSubmittingApproval ? 'Sending...' : 'Approve' }}</button>
       </div>
     </div>
   </div>

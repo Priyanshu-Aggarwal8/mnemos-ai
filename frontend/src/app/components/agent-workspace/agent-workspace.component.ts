@@ -31,6 +31,13 @@ interface WorkspaceLayout {
   rightCollapsed: boolean;
 }
 
+interface PipelineStep {
+  id: 'route' | 'rag' | 'llm' | 'tool' | 'done';
+  label: string;
+  state: 'idle' | 'active' | 'complete' | 'error';
+}
+
+const AGENT_SPECTRUM = ['#26F2D5', '#8DFF55', '#FFA828', '#7C85FF', '#FFD66A', '#FF4B4B'];
 const LAYOUT_STORAGE_KEY = 'workspace_panel_layout_v1';
 const COLLAPSED_STRIP_WIDTH = 28;
 const LEFT_MIN = 200;
@@ -62,6 +69,15 @@ export class AgentWorkspaceComponent implements OnInit, OnDestroy {
   toolsPanelOpen = true;
   sidebarMode: 'workspace' | 'registry' = 'workspace';
   agentSearch = '';
+  agentSwitchPulse = false;
+  lastExecutionStatus: 'idle' | 'running' | 'approval' | 'done' | 'error' = 'idle';
+  traceSteps: PipelineStep[] = [
+    { id: 'route', label: 'ROUTE', state: 'idle' },
+    { id: 'rag', label: 'RAG', state: 'idle' },
+    { id: 'llm', label: 'LLM', state: 'idle' },
+    { id: 'tool', label: 'TOOL', state: 'idle' },
+    { id: 'done', label: 'DONE', state: 'idle' }
+  ];
 
   leftWidth = LEFT_DEFAULT;
   rightWidth = RIGHT_DEFAULT;
@@ -134,6 +150,49 @@ export class AgentWorkspaceComponent implements OnInit, OnDestroy {
   get selectedAgentBoundToolNames(): string[] {
     const ids = this.selectedAgent?.tool_ids || [];
     return this.customTools.filter((t) => ids.includes(t.id)).map((t) => t.name);
+  }
+
+  get selectedAgentAccent(): string {
+    return this.selectedAgent ? this.getAgentAccent(this.selectedAgent) : '#26F2D5';
+  }
+
+  get selectedAgentMcpCount(): number {
+    return this.selectedAgent?.mcp_server_ids?.length || 0;
+  }
+
+  get liveStatusLabel(): string {
+    switch (this.lastExecutionStatus) {
+      case 'running': return 'EXECUTING';
+      case 'approval': return 'AWAITING APPROVAL';
+      case 'done': return 'COMPLETED';
+      case 'error': return 'FAILED';
+      default: return 'IDLE';
+    }
+  }
+
+  getAgentAccent(agent: AgentDefinition): string {
+    const idx = this.agents.findIndex((a) => a.id === agent.id);
+    if (idx < 0) return AGENT_SPECTRUM[0];
+    return AGENT_SPECTRUM[idx % AGENT_SPECTRUM.length];
+  }
+
+  hasGpuTool(agent: AgentDefinition): boolean {
+    const ids = agent.tool_ids || [];
+    return this.customTools.some((t) => ids.includes(t.id) && t.runtime === 'gpu_worker');
+  }
+
+  private resetTrace(): void {
+    this.traceSteps = this.traceSteps.map((s) => ({ ...s, state: 'idle' }));
+  }
+
+  private setTraceStep(activeId: PipelineStep['id'], mode: 'active' | 'complete' | 'error' = 'active'): void {
+    const order: PipelineStep['id'][] = ['route', 'rag', 'llm', 'tool', 'done'];
+    const targetIdx = order.indexOf(activeId);
+    this.traceSteps = this.traceSteps.map((s, idx) => {
+      if (idx < targetIdx) return { ...s, state: 'complete' };
+      if (idx === targetIdx) return { ...s, state: mode };
+      return { ...s, state: mode === 'complete' ? 'complete' : 'idle' };
+    });
   }
 
   isToolBoundToSelectedAgent(toolId: string): boolean {
@@ -352,6 +411,10 @@ export class AgentWorkspaceComponent implements OnInit, OnDestroy {
   selectAgent(agentId: string): void {
     if (this.selectedAgentId === agentId) return;
     this.selectedAgentId = agentId;
+    this.agentSwitchPulse = false;
+    setTimeout(() => (this.agentSwitchPulse = true), 10);
+    this.resetTrace();
+    this.lastExecutionStatus = 'idle';
 
     const storageKey = `session_${this.orgId || 'global'}_${agentId}`;
     const stored = localStorage.getItem(storageKey);
@@ -397,6 +460,8 @@ export class AgentWorkspaceComponent implements OnInit, OnDestroy {
     this.chatHistory.push({ role: 'user', content: userText });
     this.prompt = '';
     this.isExecuting = true;
+    this.lastExecutionStatus = 'running';
+    this.setTraceStep('route', 'active');
 
     this.chatHistory.push({ role: 'agent', content: 'Connecting...', isStreaming: true });
 
@@ -565,16 +630,28 @@ export class AgentWorkspaceComponent implements OnInit, OnDestroy {
 
   private handleStreamUpdate(data: any) {
     if (data.status === 'started') {
+      this.lastExecutionStatus = 'running';
+      this.setTraceStep('llm', 'active');
       this.updateLatestAgentMessage('Agent initialized. Thinking...');
     } else if (data.status === 'processing') {
-      if (data.step === 'citations' && Array.isArray(data.citations)) {
+      this.lastExecutionStatus = 'running';
+      if (data.step === 'route') {
+        this.setTraceStep('route', 'active');
+      } else if (data.step === 'citations' && Array.isArray(data.citations)) {
+        this.setTraceStep('rag', 'active');
         const lastMsg = this.chatHistory[this.chatHistory.length - 1];
         if (lastMsg && lastMsg.role === 'agent') {
           lastMsg.citations = data.citations;
         }
+      } else if (data.step === 'tools') {
+        this.setTraceStep('tool', 'active');
+      } else if (data.step === 'agent') {
+        this.setTraceStep('llm', 'active');
       }
       this.updateLatestAgentMessage(`[Thinking] ${data.message}`);
     } else if (data.status === 'approval_required') {
+      this.lastExecutionStatus = 'approval';
+      this.setTraceStep('tool', 'active');
       this.pendingApproval = {
         approval_id: data.approval_id,
         task_id: data.task_id,
@@ -590,11 +667,15 @@ export class AgentWorkspaceComponent implements OnInit, OnDestroy {
       );
     } else if (data.status === 'completed') {
       this.pendingApproval = null;
+      this.lastExecutionStatus = 'done';
+      this.setTraceStep('done', 'complete');
       this.updateLatestAgentMessage(data.result, false);
       this.isExecuting = false;
       this.stream.disconnect();
     } else if (data.status === 'failed' || data.status === 'error') {
       this.pendingApproval = null;
+      this.lastExecutionStatus = 'error';
+      this.setTraceStep('done', 'error');
       this.updateLatestAgentMessage(
         `Error: ${data.error || data.message || 'Agent execution failed.'}`,
         false
@@ -603,6 +684,8 @@ export class AgentWorkspaceComponent implements OnInit, OnDestroy {
       this.stream.disconnect();
     } else if (data.status === 'closed' && this.isExecuting) {
       this.pendingApproval = null;
+      this.lastExecutionStatus = 'error';
+      this.setTraceStep('done', 'error');
       this.updateLatestAgentMessage('Error: WebSocket connection closed before completion.', false);
       this.isExecuting = false;
     }
