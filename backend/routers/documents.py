@@ -5,6 +5,7 @@ from fastapi import APIRouter, UploadFile, File, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func, delete
 from database import get_db
+from embedding_client import embed_documents
 import models
 from langchain_community.document_loaders import PyPDFLoader
 from langchain_text_splitters import RecursiveCharacterTextSplitter
@@ -12,27 +13,17 @@ from langchain_text_splitters import RecursiveCharacterTextSplitter
 from security import require_organization
 
 router = APIRouter(prefix="/documents", tags=["Documents"])
-_embeddings_model = None
 
 
-def _get_embeddings_model():
-    global _embeddings_model
-    if _embeddings_model is None:
-        from langchain_huggingface import HuggingFaceEmbeddings
-        _embeddings_model = HuggingFaceEmbeddings(model_name="all-MiniLM-L6-v2")
-    return _embeddings_model
-
-
-def _extract_and_embed_pdf(tmp_path: str) -> list[tuple[str, list[float]]]:
+def _extract_and_embed_pdf(tmp_path: str, org_id: str) -> list[tuple[str, list[float]]]:
     loader = PyPDFLoader(tmp_path)
     pages = loader.load()
     text_splitter = RecursiveCharacterTextSplitter(chunk_size=1000, chunk_overlap=200)
     chunks = text_splitter.split_documents(pages)
     if not chunks:
         return []
-    embeddings_model = _get_embeddings_model()
     contents = [chunk.page_content for chunk in chunks]
-    vectors = embeddings_model.embed_documents(contents)
+    vectors = embed_documents(contents, tenant_id=org_id)
     return list(zip(contents, vectors))
 
 
@@ -51,7 +42,7 @@ async def upload_document(
         tmp_path = tmp.name
 
     try:
-        pairs = await asyncio.to_thread(_extract_and_embed_pdf, tmp_path)
+        pairs = await asyncio.to_thread(_extract_and_embed_pdf, tmp_path, str(current_user.org_id))
         db_chunks = []
         for chunk_content, vector in pairs:
             db_chunk = models.DocumentChunk(

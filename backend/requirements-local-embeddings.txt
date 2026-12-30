@@ -1,0 +1,7 @@
+# Optional local CPU/PyTorch embedding dependencies.
+# Not required when EMBEDROUTE_URL points to an EmbedRoute server.
+torch==2.12.0
+transformers==5.9.0
+sentence-transformers==5.5.1
+langchain-huggingface==1.2.2
+safetensors==0.7.0

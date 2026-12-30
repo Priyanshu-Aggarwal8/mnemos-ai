@@ -13,6 +13,7 @@ from langgraph.checkpoint.postgres import PostgresSaver
 from langchain_core.tools import tool, StructuredTool
 from auth_utils import decrypt_api_key
 from config import settings
+from embedding_client import embed_query, rerank_documents, route_prompt
 from mcp_client import McpClientError, build_mcp_client
 from tool_sandbox import execute_tool_safely
 from tool_approval import request_tool_approval
@@ -20,16 +21,7 @@ from tool_approval import request_tool_approval
 logger = logging.getLogger(__name__)
 redis_client = redis.from_url(settings.redis_url)
 sync_db_url = settings.database_url.replace("+asyncpg", "")
-_embeddings_model = None
 _checkpointer_initialized = False
-
-
-def _get_embeddings_model():
-    global _embeddings_model
-    if _embeddings_model is None:
-        from langchain_huggingface import HuggingFaceEmbeddings
-        _embeddings_model = HuggingFaceEmbeddings(model_name="all-MiniLM-L6-v2")
-    return _embeddings_model
 
 
 def _load_agent_config(org_id: str, agent_id: str | None) -> tuple[str, str, str]:
@@ -97,9 +89,11 @@ def run_agent_workflow(
             if not approved:
                 return "Error: Document search denied by user."
 
-        embeddings_model = _get_embeddings_model()
-        query_vector = embeddings_model.embed_query(query)
+        query_vector = embed_query(query, tenant_id=org_id)
         vector_str = f"[{','.join(map(str, query_vector))}]"
+        use_rerank = bool(settings.embedroute_url and settings.embedroute_rerank_enabled)
+        candidate_limit = max(3, settings.embedroute_rerank_candidates) if use_rerank else 3
+        top_n = max(1, settings.embedroute_rerank_top_n)
 
         with psycopg.connect(sync_db_url, autocommit=True) as conn:
             with conn.cursor() as cur:
@@ -109,14 +103,20 @@ def run_agent_workflow(
                     FROM document_chunks
                     WHERE org_id = %s
                     ORDER BY embedding <=> %s::vector
-                    LIMIT 3
+                    LIMIT %s
                     """,
-                    (org_id, vector_str),
+                    (org_id, vector_str, candidate_limit),
                 )
                 results = cur.fetchall()
                 if not results:
                     return "No relevant documents found for this query."
-                return "\n\n---\n\n".join([r[0] for r in results])
+                docs = [r[0] for r in results]
+                if use_rerank and len(docs) > 1:
+                    ranked = rerank_documents(query, docs, top_n=top_n, tenant_id=org_id)
+                    selected = [docs[idx] for idx, _score in ranked]
+                else:
+                    selected = docs[:top_n]
+                return "\n\n---\n\n".join(selected)
 
     tools = [search_company_documents]
 
@@ -297,6 +297,20 @@ def run_agent_workflow(
                         )
                     )
                     logger.info("Loaded MCP tool: %s from %s", safe_tool_name, ms_name)
+
+    route_decision = route_prompt(prompt, tenant_id=org_id)
+    if route_decision:
+        redis_client.publish(
+            channel_name,
+            json.dumps(
+                {
+                    "status": "processing",
+                    "step": "route",
+                    "message": f"Routed intent: {route_decision.get('route') or 'default'}",
+                    "route": route_decision,
+                }
+            ),
+        )
 
     redis_client.publish(channel_name, json.dumps({"status": "started", "message": "Agent initialized..."}))
 

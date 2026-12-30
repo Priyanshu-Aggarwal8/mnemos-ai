@@ -1,3 +1,4 @@
+from typing import Optional
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
@@ -9,6 +10,16 @@ class Settings(BaseSettings):
     allow_mcp_stdio: bool = False
     allow_mcp_private_urls: bool = False
     sandbox_timeout_seconds: int = 5
+    embedroute_url: Optional[str] = None
+    embedroute_api_key: Optional[str] = None
+    embedroute_model: str = "bge-small-en-v1.5"
+    embedroute_dimensions: int = 384
+    embedroute_timeout_seconds: float = 30.0
+    embedroute_rerank_enabled: bool = False
+    embedroute_rerank_candidates: int = 20
+    embedroute_rerank_top_n: int = 3
+    embedroute_routing_enabled: bool = False
+    embedroute_gateway_enabled: bool = False
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 

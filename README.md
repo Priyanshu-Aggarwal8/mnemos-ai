@@ -1,6 +1,6 @@
-# Mnemos (Enterprise AI Agent Platform)
+# Mnemos AI
 
-Multi-tenant AI agent workspace built with FastAPI, Celery, Redis, PostgreSQL (`pgvector`), LangGraph, Angular 17, and Firebase Authentication.
+Multi-tenant AI agent workspace built with FastAPI, Celery, Redis, PostgreSQL (`pgvector`), LangGraph, Angular 17, and Firebase Authentication. Repository: [Priyanshu-Aggarwal8/mnemos-ai](https://github.com/Priyanshu-Aggarwal8/mnemos-ai).
 
 ## Features
 
@@ -18,6 +18,7 @@ Multi-tenant AI agent workspace built with FastAPI, Celery, Redis, PostgreSQL (`
 - `backend/main.py` — FastAPI app, startup schema setup, CORS, and routers (`/organizations`, `/agents`, `/documents`, `/tools`, `/users`, `/chats`, `/mcp`, `/health`).
 - `backend/worker.py` — Celery worker executing agent runs and publishing updates to Redis Pub/Sub.
 - `backend/agent_core.py` — LangGraph ReAct agent runner, lazy-cached embeddings, sandboxed custom tools, and MCP tool binding.
+- `backend/embedding_client.py` — EmbedRoute HTTP adapter (`/v1/embeddings`, `/v1/rerank`, `/v1/route`) with lazy local `HuggingFaceEmbeddings` fallback.
 - `backend/mcp_client.py` — Zero-extra-dependency JSON-RPC 2.0 MCP client (Streamable HTTP + optional `stdio`).
 - `backend/tool_sandbox.py` & `tool_sandbox_runner.py` — AST static checks and subprocess runner.
 - `backend/tool_approval.py` — Org-scoped Redis approval queue.
@@ -35,6 +36,16 @@ MCP_TIMEOUT_SECONDS=30
 ALLOW_MCP_STDIO=false
 ALLOW_MCP_PRIVATE_URLS=false
 SANDBOX_TIMEOUT_SECONDS=5
+
+# Optional EmbedRoute accelerated sidecar
+EMBEDROUTE_URL=
+EMBEDROUTE_API_KEY=
+EMBEDROUTE_MODEL=bge-small-en-v1.5
+EMBEDROUTE_DIMENSIONS=384
+EMBEDROUTE_RERANK_ENABLED=false
+EMBEDROUTE_RERANK_CANDIDATES=20
+EMBEDROUTE_RERANK_TOP_N=3
+EMBEDROUTE_ROUTING_ENABLED=false
 ```
 
 Place your Firebase service account JSON at `backend/firebase-adminsdk.json` or set `GOOGLE_APPLICATION_CREDENTIALS`.
@@ -46,6 +57,9 @@ Place your Firebase service account JSON at `backend/firebase-adminsdk.json` or 
 ```bash
 cd infrastructure
 docker compose up -d --build
+
+# Optional: include EmbedRoute sidecar
+docker compose --profile embedroute up -d --build
 ```
 
 Services start on `localhost:8000` (API), `localhost:5432` (PostgreSQL), and `localhost:6379` (Redis).
@@ -92,9 +106,9 @@ npm run build
 - The Python subprocess sandbox blocks common static escapes and isolates stdout, but it is not a replacement for OS-level isolation (containers, `nsjail`, gVisor, or Wasmtime) in hostile multi-tenant environments.
 - Set `ALLOW_MCP_STDIO=false` and `ALLOW_MCP_PRIVATE_URLS=false` in production cloud deployments.
 
-## Roadmap
+## Accelerated Runtime
 
-- Planned acceleration integration with [EmbedRoute](https://github.com/Priyanshu-Aggarwal8/EmbedRoute) for GPU-accelerated embeddings, semantic routing, and hybrid reranking without PyTorch/CUDA.
+Mnemos AI supports [EmbedRoute](https://github.com/Priyanshu-Aggarwal8/EmbedRoute) as an optional Rust + `wgpu` sidecar for Vulkan/Metal/DX12/CPU-Lavapipe embeddings (`POST /v1/embeddings`), reranking (`POST /v1/rerank`), and semantic routing (`POST /v1/route`) with `X-Tenant-Id` cache isolation. When `EMBEDROUTE_URL` is set, PyTorch local embedding dependencies in `backend/requirements-local-embeddings.txt` are not required.
 
 ## License
 

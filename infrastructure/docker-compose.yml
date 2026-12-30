@@ -66,6 +66,23 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+  embedroute:
+    profiles: ["embedroute"]
+    build:
+      context: ${EMBEDROUTE_SRC_DIR:-../../EmbedRoute}
+    container_name: agent_embedroute
+    environment:
+      EMBEDROUTE_HTTP_ADDR: 0.0.0.0:8090
+      EMBEDROUTE_PRECISION: ${EMBEDROUTE_PRECISION:-i8}
+      EMBEDROUTE_MODEL: ${EMBEDROUTE_MODEL_PATH:-/models/bge-small-en-v1.5/model.safetensors}
+      EMBEDROUTE_ROUTES: ${EMBEDROUTE_ROUTES_PATH:-}
+      EMBEDROUTE_API_KEY: ${EMBEDROUTE_API_KEY:-}
+    ports:
+      - "8090:8090"
+    volumes:
+      - ${EMBEDROUTE_MODELS_DIR:-./models}:/models:ro
+    restart: unless-stopped
+
 volumes:
   redis_data:
   postgres_data:
