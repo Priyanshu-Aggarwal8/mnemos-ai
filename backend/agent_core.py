@@ -1,5 +1,6 @@
 import json
 import logging
+import re
 import redis
 import psycopg
 from dotenv import load_dotenv
@@ -10,7 +11,9 @@ from langchain_google_genai import ChatGoogleGenerativeAI
 from langgraph.prebuilt import create_react_agent
 from langgraph.checkpoint.postgres import PostgresSaver
 from langchain_core.tools import tool, StructuredTool
+from auth_utils import decrypt_api_key
 from config import settings
+from mcp_client import McpClientError, build_mcp_client
 from tool_sandbox import execute_tool_safely
 from tool_approval import request_tool_approval
 
@@ -81,16 +84,18 @@ def run_agent_workflow(
     @tool
     def search_company_documents(query: str) -> str:
         """Search the company's private uploaded documents. Use this whenever the user asks about specific company knowledge, files, or reports."""
-        _, approved = request_tool_approval(
-            task_id=task_id,
-            channel_name=channel_name,
-            tool_name="search_company_documents",
-            tool_id="builtin:search_company_documents",
-            risk_tier="sensitive",
-            args_preview=f"query={query[:200]}",
-        )
-        if not approved:
-            return "Error: Document search denied by user."
+        if settings.require_rag_approval:
+            _, approved = request_tool_approval(
+                task_id=task_id,
+                channel_name=channel_name,
+                tool_name="search_company_documents",
+                tool_id="builtin:search_company_documents",
+                risk_tier="sensitive",
+                args_preview=f"query={query[:200]}",
+                org_id=org_id,
+            )
+            if not approved:
+                return "Error: Document search denied by user."
 
         embeddings_model = _get_embeddings_model()
         query_vector = embeddings_model.embed_query(query)
@@ -162,6 +167,7 @@ def run_agent_workflow(
                                 tool_id=str(tool_uuid),
                                 risk_tier=tier,
                                 args_preview=f"input={str(input_string)[:200]}",
+                                org_id=org_id,
                             )
                             if not approved:
                                 return f"Error: Execution of '{tool_name}' denied by user."
@@ -185,6 +191,113 @@ def run_agent_workflow(
                 tools.append(dynamic_tool)
                 logger.info("Loaded sandboxed custom tool: %s (%s)", t_name, risk_tier)
 
+            if agent_id:
+                cur.execute(
+                    """
+                    SELECT ms.id, ms.name, ms.transport, ms.endpoint_url,
+                           ms.auth_header_encrypted, ms.command, ms.args_json,
+                           ms.discovered_tools_json, ms.requires_approval, ms.status
+                    FROM mcp_servers ms
+                    INNER JOIN agent_mcp_bindings amb ON amb.server_id = ms.id
+                    WHERE amb.agent_id = %s AND ms.org_id = %s
+                    """,
+                    (agent_id, org_id),
+                )
+                mcp_rows = cur.fetchall()
+            else:
+                mcp_rows = []
+
+            for (
+                ms_id,
+                ms_name,
+                ms_transport,
+                ms_url,
+                ms_auth_enc,
+                ms_cmd,
+                ms_args_json,
+                ms_tools_json,
+                ms_req_approval,
+                ms_status,
+            ) in mcp_rows:
+                if ms_status != "active":
+                    logger.warning("Skipping inactive MCP server: %s", ms_name)
+                    continue
+                try:
+                    discovered = json.loads(ms_tools_json or "[]")
+                    ms_args = json.loads(ms_args_json or "[]")
+                    ms_auth = decrypt_api_key(ms_auth_enc) if ms_auth_enc else None
+                except Exception as exc:
+                    logger.warning("Could not load MCP server %s config: %s", ms_name, exc)
+                    continue
+
+                server_slug = re.sub(r"[^a-zA-Z0-9_]+", "_", ms_name.lower()).strip("_") or "mcp"
+                needs_approval = _requires_approval_flag(ms_req_approval)
+
+                for spec in discovered:
+                    raw_tool_name = str(spec.get("name", "")).strip()
+                    if not raw_tool_name:
+                        continue
+                    safe_tool_name = f"mcp_{server_slug}_{re.sub(r'[^a-zA-Z0-9_]+', '_', raw_tool_name)}"
+                    tool_desc = str(spec.get("description") or f"MCP tool '{raw_tool_name}' on {ms_name}.")
+
+                    def make_mcp_runner(
+                        _server_id=str(ms_id),
+                        _transport=ms_transport,
+                        _url=ms_url,
+                        _auth=ms_auth,
+                        _cmd=ms_cmd,
+                        _args=ms_args,
+                        _remote_name=raw_tool_name,
+                        _display_name=safe_tool_name,
+                        _approval=needs_approval,
+                    ):
+                        def mcp_tool_runner(arguments_json: str = "{}") -> str:
+                            try:
+                                parsed_args = json.loads(arguments_json) if isinstance(arguments_json, str) else arguments_json
+                                if not isinstance(parsed_args, dict):
+                                    parsed_args = {"input": parsed_args}
+                            except (json.JSONDecodeError, TypeError):
+                                parsed_args = {"input": arguments_json}
+
+                            if _approval:
+                                _, approved = request_tool_approval(
+                                    task_id=task_id,
+                                    channel_name=channel_name,
+                                    tool_name=_display_name,
+                                    tool_id=f"mcp:{_server_id}:{_remote_name}",
+                                    risk_tier="sensitive",
+                                    args_preview=f"arguments={json.dumps(parsed_args)[:200]}",
+                                    org_id=org_id,
+                                )
+                                if not approved:
+                                    return f"Error: Execution of MCP tool '{_display_name}' denied by user."
+
+                            try:
+                                client = build_mcp_client(
+                                    transport=_transport,
+                                    endpoint_url=_url,
+                                    auth_header=_auth,
+                                    command=_cmd,
+                                    args=_args,
+                                    timeout_seconds=settings.mcp_timeout_seconds,
+                                    allow_stdio=settings.allow_mcp_stdio,
+                                    allow_private_urls=settings.allow_mcp_private_urls,
+                                )
+                                return client.call_tool(_remote_name, parsed_args)
+                            except McpClientError as exc:
+                                return f"Error: {exc}"
+
+                        return mcp_tool_runner
+
+                    tools.append(
+                        StructuredTool.from_function(
+                            func=make_mcp_runner(),
+                            name=safe_tool_name,
+                            description=f"{tool_desc} Pass arguments as a JSON object string.",
+                        )
+                    )
+                    logger.info("Loaded MCP tool: %s from %s", safe_tool_name, ms_name)
+
     redis_client.publish(channel_name, json.dumps({"status": "started", "message": "Agent initialized..."}))
 
     final_message = ""
@@ -196,11 +309,16 @@ def run_agent_workflow(
             checkpointer.setup()
             _checkpointer_initialized = True
 
-        agent_executor = create_react_agent(llm, tools, checkpointer=checkpointer)
+        agent_executor = create_react_agent(
+            llm,
+            tools,
+            prompt=full_system,
+            checkpointer=checkpointer,
+        )
         config = {"configurable": {"thread_id": session_id}}
 
         for event in agent_executor.stream(
-            {"messages": [("system", full_system), ("user", prompt)]},
+            {"messages": [("user", prompt)]},
             config=config,
         ):
             for node_name, node_data in event.items():

@@ -1,0 +1,265 @@
+import asyncio
+import json
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import delete, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+import models
+import schemas
+from auth_utils import decrypt_api_key, encrypt_api_key
+from config import settings
+from database import get_db
+from mcp_client import McpClientError, build_mcp_client
+from security import require_organization
+
+router = APIRouter(prefix="/mcp", tags=["MCP Servers"])
+
+
+def _safe_json_loads(raw: str | None, fallback):
+    if not raw:
+        return fallback
+    try:
+        return json.loads(raw)
+    except (json.JSONDecodeError, TypeError):
+        return fallback
+
+
+def _server_to_response(
+    server: models.McpServer,
+    bound_agents: list[models.AgentDefinition] | None = None,
+) -> schemas.McpServerResponse:
+    return schemas.McpServerResponse(
+        id=server.id,
+        name=server.name,
+        transport=server.transport,
+        endpoint_url=server.endpoint_url,
+        command=server.command,
+        args=_safe_json_loads(server.args_json, []),
+        has_auth_header=bool(server.auth_header_encrypted),
+        status=server.status or "pending",
+        last_error=server.last_error,
+        discovered_tools=_safe_json_loads(server.discovered_tools_json, []),
+        requires_approval=bool(server.requires_approval),
+        bound_agents=[schemas.BoundAgentSummary(id=a.id, name=a.name) for a in (bound_agents or [])],
+        created_at=server.created_at,
+    )
+
+
+def _make_client_for_server(server: models.McpServer):
+    auth_header = None
+    if server.auth_header_encrypted:
+        auth_header = decrypt_api_key(server.auth_header_encrypted)
+    return build_mcp_client(
+        transport=server.transport,
+        endpoint_url=server.endpoint_url,
+        auth_header=auth_header,
+        command=server.command,
+        args=_safe_json_loads(server.args_json, []),
+        timeout_seconds=settings.mcp_timeout_seconds,
+        allow_stdio=settings.allow_mcp_stdio,
+        allow_private_urls=settings.allow_mcp_private_urls,
+    )
+
+
+@router.get("/servers", response_model=list[schemas.McpServerResponse])
+async def list_mcp_servers(
+    current_user: models.User = Depends(require_organization),
+    db: AsyncSession = Depends(get_db),
+):
+    stmt = select(models.McpServer).where(models.McpServer.org_id == current_user.org_id)
+    result = await db.execute(stmt)
+    servers = result.scalars().all()
+    if not servers:
+        return []
+
+    server_ids = [s.id for s in servers]
+    bound_stmt = (
+        select(models.AgentMcpBinding.server_id, models.AgentDefinition)
+        .join(
+            models.AgentDefinition,
+            models.AgentDefinition.id == models.AgentMcpBinding.agent_id,
+        )
+        .where(
+            models.AgentMcpBinding.server_id.in_(server_ids),
+            models.AgentDefinition.org_id == current_user.org_id,
+        )
+    )
+    bound_result = await db.execute(bound_stmt)
+    agents_by_server: dict[UUID, list[models.AgentDefinition]] = {sid: [] for sid in server_ids}
+    for sid, agent in bound_result.all():
+        agents_by_server[sid].append(agent)
+
+    return [_server_to_response(s, agents_by_server.get(s.id, [])) for s in servers]
+
+
+@router.post("/servers", response_model=schemas.McpServerResponse)
+async def create_mcp_server(
+    payload: schemas.McpServerCreate,
+    current_user: models.User = Depends(require_organization),
+    db: AsyncSession = Depends(get_db),
+):
+    try:
+        build_mcp_client(
+            transport=payload.transport,
+            endpoint_url=payload.endpoint_url,
+            command=payload.command,
+            args=payload.args,
+            timeout_seconds=settings.mcp_timeout_seconds,
+            allow_stdio=settings.allow_mcp_stdio,
+            allow_private_urls=settings.allow_mcp_private_urls,
+        )
+    except McpClientError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+    encrypted_auth = encrypt_api_key(payload.auth_header) if payload.auth_header else None
+    server = models.McpServer(
+        org_id=current_user.org_id,
+        name=payload.name.strip(),
+        transport=payload.transport.lower().strip(),
+        endpoint_url=payload.endpoint_url.strip() if payload.endpoint_url else None,
+        auth_header_encrypted=encrypted_auth,
+        command=payload.command.strip() if payload.command else None,
+        args_json=json.dumps(payload.args or []),
+        requires_approval=bool(payload.requires_approval),
+        status="pending",
+    )
+    db.add(server)
+    await db.commit()
+    await db.refresh(server)
+    return _server_to_response(server)
+
+
+@router.put("/servers/{server_id}", response_model=schemas.McpServerResponse)
+async def update_mcp_server(
+    server_id: UUID,
+    payload: schemas.McpServerCreate,
+    current_user: models.User = Depends(require_organization),
+    db: AsyncSession = Depends(get_db),
+):
+    stmt = select(models.McpServer).where(
+        models.McpServer.id == server_id,
+        models.McpServer.org_id == current_user.org_id,
+    )
+    result = await db.execute(stmt)
+    server = result.scalars().first()
+    if not server:
+        raise HTTPException(status_code=404, detail="MCP server not found.")
+
+    try:
+        build_mcp_client(
+            transport=payload.transport,
+            endpoint_url=payload.endpoint_url,
+            command=payload.command,
+            args=payload.args,
+            timeout_seconds=settings.mcp_timeout_seconds,
+            allow_stdio=settings.allow_mcp_stdio,
+            allow_private_urls=settings.allow_mcp_private_urls,
+        )
+    except McpClientError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+    server.name = payload.name.strip()
+    server.transport = payload.transport.lower().strip()
+    server.endpoint_url = payload.endpoint_url.strip() if payload.endpoint_url else None
+    server.command = payload.command.strip() if payload.command else None
+    server.args_json = json.dumps(payload.args or [])
+    server.requires_approval = bool(payload.requires_approval)
+    if payload.auth_header is not None:
+        server.auth_header_encrypted = encrypt_api_key(payload.auth_header) if payload.auth_header else None
+
+    await db.commit()
+    await db.refresh(server)
+    return _server_to_response(server)
+
+
+@router.delete("/servers/{server_id}")
+async def delete_mcp_server(
+    server_id: UUID,
+    current_user: models.User = Depends(require_organization),
+    db: AsyncSession = Depends(get_db),
+):
+    stmt = select(models.McpServer).where(
+        models.McpServer.id == server_id,
+        models.McpServer.org_id == current_user.org_id,
+    )
+    result = await db.execute(stmt)
+    server = result.scalars().first()
+    if not server:
+        raise HTTPException(status_code=404, detail="MCP server not found.")
+
+    bound_stmt = (
+        select(models.AgentDefinition.name)
+        .join(
+            models.AgentMcpBinding,
+            models.AgentMcpBinding.agent_id == models.AgentDefinition.id,
+        )
+        .where(models.AgentMcpBinding.server_id == server.id)
+    )
+    bound_names = [row[0] for row in (await db.execute(bound_stmt)).all()]
+    if bound_names:
+        raise HTTPException(
+            status_code=409,
+            detail=f"Cannot delete MCP server while bound to agent(s): {', '.join(bound_names)}.",
+        )
+
+    await db.execute(delete(models.AgentMcpBinding).where(models.AgentMcpBinding.server_id == server.id))
+    await db.delete(server)
+    await db.commit()
+    return {"message": "MCP server deleted successfully."}
+
+
+@router.post("/servers/{server_id}/discover", response_model=schemas.McpServerResponse)
+async def discover_mcp_tools(
+    server_id: UUID,
+    current_user: models.User = Depends(require_organization),
+    db: AsyncSession = Depends(get_db),
+):
+    stmt = select(models.McpServer).where(
+        models.McpServer.id == server_id,
+        models.McpServer.org_id == current_user.org_id,
+    )
+    result = await db.execute(stmt)
+    server = result.scalars().first()
+    if not server:
+        raise HTTPException(status_code=404, detail="MCP server not found.")
+
+    try:
+        client = _make_client_for_server(server)
+        _server_info, specs = await asyncio.to_thread(client.discover_tools)
+        server.status = "active"
+        server.last_error = None
+        server.discovered_tools_json = json.dumps([t.to_dict() for t in specs])
+    except McpClientError as exc:
+        server.status = "error"
+        server.last_error = str(exc)
+
+    await db.commit()
+    await db.refresh(server)
+    return _server_to_response(server)
+
+
+@router.post("/servers/{server_id}/call")
+async def call_mcp_tool(
+    server_id: UUID,
+    payload: schemas.McpToolCallRequest,
+    current_user: models.User = Depends(require_organization),
+    db: AsyncSession = Depends(get_db),
+):
+    stmt = select(models.McpServer).where(
+        models.McpServer.id == server_id,
+        models.McpServer.org_id == current_user.org_id,
+    )
+    result = await db.execute(stmt)
+    server = result.scalars().first()
+    if not server:
+        raise HTTPException(status_code=404, detail="MCP server not found.")
+
+    try:
+        client = _make_client_for_server(server)
+        output = await asyncio.to_thread(client.call_tool, payload.tool_name, payload.arguments)
+    except McpClientError as exc:
+        raise HTTPException(status_code=502, detail=str(exc))
+
+    return {"tool_name": payload.tool_name, "output": output}

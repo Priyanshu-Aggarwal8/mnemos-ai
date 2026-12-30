@@ -9,9 +9,14 @@ class OrganizationCreate(BaseModel):
 class OrganizationResponse(BaseModel):
     id: UUID
     name: str
+    invite_code: Optional[str] = None
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class OrganizationJoinRequest(BaseModel):
+    invite_code: str
 
 class SecretCreate(BaseModel):
     provider: str
@@ -21,7 +26,8 @@ class SecretResponse(BaseModel):
     id: UUID
     provider: str
     key_preview: str
-    
+    created_at: Optional[datetime] = None
+
     model_config = ConfigDict(from_attributes=True)
 
 class SecretUpdate(BaseModel):
@@ -32,6 +38,7 @@ class CustomToolCreate(BaseModel):
     name: str
     description: str
     python_code: str
+    test_input: str = "sandbox-test"
 
 
 class ToolSandboxTestRequest(BaseModel):
@@ -76,10 +83,10 @@ class CustomToolResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 class AgentRunRequest(BaseModel):
-    org_id: str
+    org_id: UUID
     prompt: str
     session_id: str
-    agent_id: str
+    agent_id: UUID
 
 class AgentDefinitionCreate(BaseModel):
     name: str
@@ -87,6 +94,7 @@ class AgentDefinitionCreate(BaseModel):
     system_prompt: str
     model_name: str = "gemini-2.5-flash"
     tool_ids: List[UUID] = []
+    mcp_server_ids: List[UUID] = []
 
 class AgentDefinitionResponse(BaseModel):
     id: UUID
@@ -95,9 +103,43 @@ class AgentDefinitionResponse(BaseModel):
     system_prompt: str
     model_name: str
     tool_ids: List[UUID] = []
+    mcp_server_ids: List[UUID] = []
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class McpServerCreate(BaseModel):
+    name: str
+    transport: str = "http"
+    endpoint_url: Optional[str] = None
+    auth_header: Optional[str] = None
+    command: Optional[str] = None
+    args: List[str] = []
+    requires_approval: bool = True
+
+
+class McpServerResponse(BaseModel):
+    id: UUID
+    name: str
+    transport: str
+    endpoint_url: Optional[str] = None
+    command: Optional[str] = None
+    args: List[str] = []
+    has_auth_header: bool = False
+    status: str = "pending"
+    last_error: Optional[str] = None
+    discovered_tools: List[dict] = []
+    requires_approval: bool = True
+    bound_agents: List[BoundAgentSummary] = []
+    created_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class McpToolCallRequest(BaseModel):
+    tool_name: str
+    arguments: dict = {}
 
 
 class SavedChatCreate(BaseModel):

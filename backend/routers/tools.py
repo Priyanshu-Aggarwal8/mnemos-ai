@@ -1,4 +1,5 @@
 import json
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -67,7 +68,7 @@ async def create_custom_tool(
     current_user: models.User = Depends(require_organization),
     db: AsyncSession = Depends(get_db),
 ):
-    report = validate_tool_for_save(tool.python_code, tool.description)
+    report = validate_tool_for_save(tool.python_code, tool.description, tool.test_input)
     if not report.passed:
         raise HTTPException(
             status_code=400,
@@ -98,17 +99,32 @@ async def list_custom_tools(
     stmt = select(models.CustomTool).where(models.CustomTool.org_id == current_user.org_id)
     result = await db.execute(stmt)
     tools = result.scalars().all()
+    if not tools:
+        return []
 
-    responses = []
-    for tool in tools:
-        bound = await get_bound_agents_for_tool(db, tool.id, current_user.org_id)
-        responses.append(_tool_to_response(tool, bound))
-    return responses
+    tool_ids = [t.id for t in tools]
+    bound_stmt = (
+        select(models.AgentToolBinding.tool_id, models.AgentDefinition)
+        .join(
+            models.AgentDefinition,
+            models.AgentDefinition.id == models.AgentToolBinding.agent_id,
+        )
+        .where(
+            models.AgentToolBinding.tool_id.in_(tool_ids),
+            models.AgentDefinition.org_id == current_user.org_id,
+        )
+    )
+    bound_result = await db.execute(bound_stmt)
+    agents_by_tool: dict[UUID, list[models.AgentDefinition]] = {tid: [] for tid in tool_ids}
+    for tid, agent in bound_result.all():
+        agents_by_tool[tid].append(agent)
+
+    return [_tool_to_response(tool, agents_by_tool.get(tool.id, [])) for tool in tools]
 
 
 @router.put("/{tool_id}", response_model=schemas.CustomToolResponse)
 async def update_custom_tool(
-    tool_id: str,
+    tool_id: UUID,
     tool_data: schemas.CustomToolCreate,
     current_user: models.User = Depends(require_organization),
     db: AsyncSession = Depends(get_db),
@@ -124,7 +140,7 @@ async def update_custom_tool(
 
     await ensure_tool_is_unbound(db, tool.id, current_user.org_id, action="update")
 
-    report = validate_tool_for_save(tool_data.python_code, tool_data.description)
+    report = validate_tool_for_save(tool_data.python_code, tool_data.description, tool_data.test_input)
     if not report.passed:
         raise HTTPException(
             status_code=400,
@@ -147,7 +163,7 @@ async def update_custom_tool(
 
 @router.delete("/{tool_id}")
 async def delete_custom_tool(
-    tool_id: str,
+    tool_id: UUID,
     current_user: models.User = Depends(require_organization),
     db: AsyncSession = Depends(get_db),
 ):

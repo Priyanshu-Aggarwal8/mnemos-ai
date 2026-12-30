@@ -2,7 +2,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from database import engine, Base
 import models
-from routers import organizations, agents, documents, tools, users, chats
+from routers import organizations, agents, documents, tools, users, chats, mcp
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 
@@ -11,6 +11,15 @@ async def lifespan(app: FastAPI):
     async with engine.begin() as conn:
         await conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
         await conn.run_sync(Base.metadata.create_all)
+
+        await conn.execute(text(
+            "ALTER TABLE organizations ADD COLUMN IF NOT EXISTS invite_code VARCHAR"
+        ))
+
+        await conn.execute(text(
+            "UPDATE organizations SET invite_code = replace(gen_random_uuid()::text, '-', '') "
+            "WHERE invite_code IS NULL"
+        ))
 
         await conn.execute(text(
             "ALTER TABLE custom_tools ADD COLUMN IF NOT EXISTS risk_tier VARCHAR DEFAULT 'unknown'"
@@ -56,11 +65,10 @@ async def lifespan(app: FastAPI):
         END $$;
         """))
 
-        # Create IVFFlat index for fast approximate vector similarity search
+        # HNSW index works properly even when created before bulk document inserts
         await conn.execute(text(
-            "CREATE INDEX IF NOT EXISTS idx_document_chunks_embedding "
-            "ON document_chunks USING ivfflat (embedding vector_cosine_ops) "
-            "WITH (lists = 100)"
+            "CREATE INDEX IF NOT EXISTS idx_document_chunks_embedding_hnsw "
+            "ON document_chunks USING hnsw (embedding vector_cosine_ops)"
         ))
 
     yield
@@ -91,6 +99,7 @@ app.include_router(documents.router)
 app.include_router(tools.router)
 app.include_router(users.router)
 app.include_router(chats.router)
+app.include_router(mcp.router)
 
 @app.get("/health")
 async def health_check():

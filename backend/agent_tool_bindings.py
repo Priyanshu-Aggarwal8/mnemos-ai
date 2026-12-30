@@ -87,3 +87,46 @@ async def ensure_tool_is_unbound(
             "Unbind the tool from all agents first."
         ),
     )
+
+
+async def validate_mcp_server_ids_for_org(
+    db: AsyncSession, org_id: UUID, server_ids: list[UUID]
+) -> None:
+    if not server_ids:
+        return
+
+    stmt = select(models.McpServer.id).where(
+        models.McpServer.org_id == org_id,
+        models.McpServer.id.in_(server_ids),
+    )
+    result = await db.execute(stmt)
+    found = {row[0] for row in result.all()}
+    missing = set(server_ids) - found
+    if missing:
+        raise HTTPException(
+            status_code=400,
+            detail="One or more selected MCP servers do not belong to this organization.",
+        )
+
+
+async def sync_agent_mcp_bindings(
+    db: AsyncSession, agent_id: UUID, org_id: UUID, server_ids: list[UUID]
+) -> None:
+    await validate_mcp_server_ids_for_org(db, org_id, server_ids)
+
+    await db.execute(
+        delete(models.AgentMcpBinding).where(
+            models.AgentMcpBinding.agent_id == agent_id
+        )
+    )
+
+    for server_id in server_ids:
+        db.add(models.AgentMcpBinding(agent_id=agent_id, server_id=server_id))
+
+
+async def get_mcp_server_ids_for_agent(db: AsyncSession, agent_id: UUID) -> list[UUID]:
+    stmt = select(models.AgentMcpBinding.server_id).where(
+        models.AgentMcpBinding.agent_id == agent_id
+    )
+    result = await db.execute(stmt)
+    return [row[0] for row in result.all()]
