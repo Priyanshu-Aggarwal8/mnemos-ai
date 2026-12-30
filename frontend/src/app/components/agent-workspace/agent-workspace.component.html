@@ -14,7 +14,9 @@
         <button type="button" [class.is-on]="sidebarMode === 'workspace'" (click)="sidebarMode = 'workspace'">Workspace</button>
         <button type="button" [class.is-on]="sidebarMode === 'registry'" (click)="sidebarMode = 'registry'">Registry</button>
       </div>
-      <button type="button" class="wb-close-btn" (click)="leftCollapsed = true; saveLayout()" title="Collapse sidebar" aria-label="Collapse sidebar">×</button>
+      <button type="button" class="ui-icon-btn" (click)="leftCollapsed = true; saveLayout()" title="Collapse sidebar" aria-label="Collapse sidebar">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
     </div>
 
     <div class="wb-tree-pane">
@@ -97,9 +99,15 @@
   <section class="wb-rail" [class.is-off]="rightCollapsed" [style.width.px]="rightCollapsed ? 0 : rightWidth">
     <div class="wb-rail__bar">
       <input type="text" [(ngModel)]="agentSearch" placeholder="Filter agents…" class="wb-search" aria-label="Filter agents" />
-      <button type="button" class="wb-ico" (click)="refreshTools()" title="Refresh" aria-label="Refresh">↻</button>
-      <button type="button" class="wb-ico" (click)="goToCreateAgent()" title="New agent" aria-label="Create new agent">+</button>
-      <button type="button" class="wb-close-btn" (click)="rightCollapsed = true; saveLayout()" title="Collapse agents" aria-label="Collapse agents">×</button>
+      <button type="button" class="ui-icon-btn" (click)="refreshTools()" title="Refresh" aria-label="Refresh">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+      </button>
+      <button type="button" class="ui-icon-btn" (click)="goToCreateAgent()" title="New agent" aria-label="Create new agent">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+      </button>
+      <button type="button" class="ui-icon-btn" (click)="rightCollapsed = true; saveLayout()" title="Collapse agents" aria-label="Collapse agents">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
     </div>
 
     <div class="wb-rail__list">
@@ -132,11 +140,18 @@
   <!-- COLUMN 3: TRUE AGENT SESSION WINDOW -->
   <section class="sess">
 
-    <!-- Sticky Compact Session Header -->
+    <!-- Refined Session Header with Crisp Lucide SVG Icons -->
     <header class="sess-hd">
       <div class="sess-hd__left">
-        <button type="button" class="sess-btn" (click)="toggleLeftPanel()" [title]="leftCollapsed ? 'Show sidebar' : 'Hide sidebar'" aria-label="Toggle sidebar">◧</button>
-        <button type="button" class="sess-btn" (click)="toggleRightPanel()" [title]="rightCollapsed ? 'Show agents' : 'Hide agents'" aria-label="Toggle agent rail">◨</button>
+        <button type="button" class="ui-icon-btn" [class.is-active]="!leftCollapsed" (click)="toggleLeftPanel()" [title]="leftCollapsed ? 'Show sidebar' : 'Hide sidebar'" aria-label="Toggle sidebar">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M9 3v18"/></svg>
+        </button>
+        <button type="button" class="ui-icon-btn" [class.is-active]="!rightCollapsed" (click)="toggleRightPanel()" [title]="rightCollapsed ? 'Show agents' : 'Hide agents'" aria-label="Toggle agent rail">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M15 3v18"/></svg>
+        </button>
+
+        <div class="sess-hd__div"></div>
+
         <div class="sess-hd__agent min-w-0">
           <span class="sess-avatar-sm">{{ agentInitials }}</span>
           <div class="min-w-0">
@@ -144,9 +159,9 @@
             <div class="sess-hd__meta truncate">
               <span>{{ selectedAgent?.model_name || 'no model' }}</span>
               <span class="hidden xl:inline">·</span>
-              <span class="hidden xl:inline">RAG {{ documents.length }}</span>
+              <span class="hidden xl:inline">{{ documents.length }} PDF</span>
               <span class="hidden xl:inline">·</span>
-              <span class="hidden xl:inline">Tools {{ selectedAgentBoundToolNames.length }}</span>
+              <span class="hidden xl:inline">{{ selectedAgentBoundToolNames.length }} Tool</span>
             </div>
           </div>
         </div>
@@ -156,25 +171,57 @@
         <span class="sess-status" [attr.data-state]="lastExecutionStatus">
           <i></i>{{ liveStatusLabel }}
         </span>
-        <button type="button" class="sess-btn sess-btn--text" [class.is-on]="showSpecDrawer" (click)="showSpecDrawer = !showSpecDrawer">Specs</button>
-        <button type="button" class="sess-btn sess-btn--text hidden sm:inline-flex" (click)="saveCurrentChat()">Save</button>
-        <button type="button" class="sess-btn sess-btn--text" (click)="newSession()">+ New</button>
+
+        <div class="sess-act-group">
+          <button type="button" class="sess-act-btn" [class.is-on]="showSpecDrawer" (click)="showSpecDrawer = !showSpecDrawer" title="Inspect agent specs">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>
+            <span class="hidden sm:inline">Specs</span>
+          </button>
+          <button type="button" class="sess-act-btn hidden sm:inline-flex" (click)="saveCurrentChat()" title="Save snapshot">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+            <span>Save</span>
+          </button>
+        </div>
+
+        <button type="button" class="btn-accent sess-new-btn" (click)="newSession()" title="Start new session">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+          <span>New</span>
+        </button>
       </div>
     </header>
 
-    <!-- Collapsible Spec Drawer -->
-    <div *ngIf="showSpecDrawer && selectedAgent" class="sess-specs">
-      <div class="sess-specs__row">
-        <div><span class="sess-specs__lbl">Provider</span><code>{{ selectedAgent.provider || 'embedroute' }}</code></div>
-        <div><span class="sess-specs__lbl">Model</span><code>{{ selectedAgent.model_name }}</code></div>
-        <div><span class="sess-specs__lbl">Session ID</span><code>{{ sessionId | slice:0:8 }}</code></div>
-        <div><span class="sess-specs__lbl">PDFs</span><code>{{ documents.length }}</code></div>
-        <div><span class="sess-specs__lbl">MCP</span><code>{{ selectedAgentMcpCount }}</code></div>
-      </div>
-      <p class="sess-specs__purpose">{{ selectedAgent.purpose }}</p>
-      <div class="flex flex-wrap items-center gap-1.5" *ngIf="selectedAgentBoundToolNames.length > 0">
-        <span class="sess-specs__lbl mr-1">Tools</span>
-        <code *ngFor="let tn of selectedAgentBoundToolNames">{{ tn }}</code>
+    <!-- Floating Glass Specs Card (replaces cramped full-width raw code dump) -->
+    <div *ngIf="showSpecDrawer && selectedAgent" class="specs-pop-wrap">
+      <div class="specs-pop" role="region" aria-label="Agent specifications">
+        <div class="specs-pop__hd">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="sess-avatar-xs">{{ agentInitials }}</span>
+            <div class="min-w-0">
+              <div class="specs-pop__title truncate">{{ selectedAgent.name }}</div>
+              <div class="specs-pop__sub">Active Session Configuration</div>
+            </div>
+          </div>
+          <button type="button" class="ui-icon-btn" (click)="showSpecDrawer = false" aria-label="Close specs">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+          </button>
+        </div>
+
+        <p class="specs-pop__desc">{{ selectedAgent.purpose }}</p>
+
+        <div class="specs-grid">
+          <div class="specs-cell"><span>Provider</span><strong>{{ selectedAgent.provider || 'embedroute' }}</strong></div>
+          <div class="specs-cell"><span>Model</span><strong class="truncate" [title]="selectedAgent.model_name">{{ selectedAgent.model_name }}</strong></div>
+          <div class="specs-cell"><span>Session</span><strong>{{ sessionId | slice:0:8 }}</strong></div>
+          <div class="specs-cell"><span>Knowledge</span><strong>{{ documents.length }} PDF(s)</strong></div>
+          <div class="specs-cell"><span>MCP</span><strong>{{ selectedAgentMcpCount }} server(s)</strong></div>
+        </div>
+
+        <div class="specs-pop__ft" *ngIf="selectedAgentBoundToolNames.length > 0">
+          <div class="flex items-center flex-wrap gap-1.5">
+            <span class="specs-chip" *ngFor="let tn of selectedAgentBoundToolNames"><i></i>{{ tn }}</span>
+          </div>
+          <a routerLink="/tools/create" class="specs-link">Manage Tools →</a>
+        </div>
       </div>
     </div>
 
@@ -233,8 +280,14 @@
                 <strong>{{ selectedAgent?.name || 'Agent' }}</strong>
                 <span class="sess-agent-card__tag">{{ selectedAgent?.model_name || 'local' }}</span>
                 <div class="ml-auto flex items-center gap-1.5">
-                  <a *ngIf="msg.runId" [routerLink]="['/runs']" [queryParams]="{ runId: msg.runId }" class="sess-copy no-underline" title="Inspect audit chain trace">Trace</a>
-                  <button *ngIf="!msg.isStreaming && msg.content" type="button" class="sess-copy" (click)="copyMessage(msg.content)" title="Copy response">Copy</button>
+                  <a *ngIf="msg.runId" [routerLink]="['/runs']" [queryParams]="{ runId: msg.runId }" class="sess-copy inline-flex items-center gap-1 no-underline" title="Inspect audit chain trace">
+                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+                    <span>Trace</span>
+                  </a>
+                  <button *ngIf="!msg.isStreaming && msg.content" type="button" class="sess-copy inline-flex items-center gap-1" (click)="copyMessage(msg.content)" title="Copy response">
+                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                    <span>Copy</span>
+                  </button>
                 </div>
               </div>
               <div class="sess-agent-card__body" [class.is-streaming]="msg.isStreaming" [innerHTML]="renderMessage(msg.content, msg.isStreaming)"></div>
@@ -254,7 +307,9 @@
       <div class="sess-comp__wrap">
         <div class="sess-comp__box">
           <input #fileInput type="file" accept="application/pdf" (change)="onFileSelected($event)" hidden />
-          <button type="button" (click)="fileInput.click()" title="Attach PDF for RAG" aria-label="Attach PDF" class="sess-comp__attach">+</button>
+          <button type="button" (click)="fileInput.click()" title="Attach PDF for RAG" aria-label="Attach PDF" class="sess-comp__attach">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+          </button>
           <textarea
             rows="1"
             [(ngModel)]="prompt"
@@ -267,17 +322,18 @@
             *ngIf="isExecuting && activeTaskId"
             type="button"
             (click)="cancelRun()"
-            class="btn-danger py-1.5 px-3 text-xs flex-shrink-0"
-            style="height: 2rem;"
+            class="btn-danger sess-send-btn"
             title="Stop running agent">
-            Stop
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><rect x="4" y="4" width="16" height="16" rx="3"/></svg>
+            <span>Stop</span>
           </button>
           <button
             type="button"
             (click)="submitPrompt()"
             [disabled]="isExecuting || !prompt.trim() || !canChat"
-            class="sess-comp__send">
-            {{ isExecuting ? 'Running…' : 'Send' }}
+            class="btn-accent sess-send-btn">
+            <svg *ngIf="!isExecuting" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 7-7 7 7M12 19V5"/></svg>
+            <span>{{ isExecuting ? 'Running…' : 'Send' }}</span>
           </button>
         </div>
         <div class="sess-comp__hint">

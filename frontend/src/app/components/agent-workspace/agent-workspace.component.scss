@@ -91,19 +91,14 @@
 .sess-hd__name { font: 700 0.92rem/1.15 var(--font-display); color: var(--text-primary); }
 .sess-hd__meta { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font: 500 0.68rem/1.2 var(--font-mono); color: var(--text-muted); margin-top: 0.12rem; span { margin-right: 0.35rem; } }
 .sess-hd__right { display: flex; align-items: center; gap: 0.4rem; flex-shrink: 0; }
-.sess-avatar-sm { width: 1.95rem; height: 1.95rem; border-radius: 8px; flex-shrink: 0; background: var(--brand); color: #FFF; display: inline-flex; align-items: center; justify-content: center; font: 700 0.7rem/1 var(--font-mono); }
+.sess-avatar-sm {
+  width: 2.05rem; height: 2.05rem; border-radius: 9px; flex-shrink: 0;
+  background: linear-gradient(135deg, #6C78F8, #5865F2); color: #FFF;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.25), 0 2px 8px rgba(88,101,242,0.28);
+  display: inline-flex; align-items: center; justify-content: center; font: 700 0.7rem/1 var(--font-mono);
+}
 .sess-btn { height: 1.9rem; min-width: 1.9rem; padding: 0 0.45rem; border-radius: 7px; border: none; background: var(--bg-main); color: var(--text-secondary); font: 600 0.72rem/1 var(--font-display); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; &:hover, &.is-on { color: var(--text-primary); background: var(--brand-soft); } &--text { padding: 0 0.65rem; } }
 .sess-status { display: inline-flex; align-items: center; gap: 0.38rem; padding: 0.26rem 0.6rem; border-radius: 999px; background: var(--bg-main); font: 700 0.6rem/1 var(--font-mono); letter-spacing: 0.05em; color: var(--text-muted); i { width: 6px; height: 6px; border-radius: 999px; background: var(--text-muted); } &[data-state='running'] { color: var(--brand); i { background: var(--brand); animation: wbPulse 1s ease infinite; } } &[data-state='approval'] { color: var(--warning); i { background: var(--warning); animation: wbPulse 700ms ease infinite; } } &[data-state='done'] { color: var(--success); i { background: #23A55A; } } &[data-state='error'] { color: var(--danger); i { background: #DA373C; } } }
-
-/* Collapsible Spec Drawer */
-.sess-specs {
-  flex-shrink: 0; padding: 0.85rem 1.25rem; background: var(--bg-main); border-bottom: 1px solid var(--card-contrast);
-  display: flex; flex-direction: column; gap: 0.55rem; font-size: 0.8rem;
-  code { font-size: 0.72rem; margin-left: 0.35rem; }
-}
-.sess-specs__row { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; }
-.sess-specs__lbl { font: 600 0.64rem/1 var(--font-mono); text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); }
-.sess-specs__purpose { margin: 0; color: var(--text-secondary); font-size: 0.8rem; }
 
 /* Slim Execution Pipeline Strip */
 .sess-trace {
