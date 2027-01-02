@@ -180,11 +180,14 @@ async def health_check():
             embedroute_status = f"offline: {type(exc).__name__}"
 
     overall = "ok" if db_status == "ok" and redis_status == "ok" else "degraded"
+    import security as _security
+
     return {
         "status": overall,
         "database": db_status,
         "redis": redis_status,
         "embedroute": embedroute_status,
+        "firebase_project_id": _security._firebase_project_id,
         "local_dev_auth": bool(settings.local_dev_auth),
         "message": "API Gateway health check complete.",
     }

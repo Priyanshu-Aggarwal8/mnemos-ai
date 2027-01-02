@@ -14,6 +14,7 @@ import models
 LOCAL_DEV_UID = "local-dev-owner"
 
 _firebase_ready = False
+_firebase_project_id: str | None = None
 if not settings.local_dev_auth and not firebase_admin._apps:
     cred_json_env = (
         settings.firebase_credentials_json
@@ -24,15 +25,19 @@ if not settings.local_dev_auth and not firebase_admin._apps:
         Path(__file__).resolve().parent / "firebase-adminsdk.json"
     )
     if cred_json_env:
-        cred = credentials.Certificate(json.loads(cred_json_env))
+        parsed_cred = json.loads(cred_json_env)
+        _firebase_project_id = parsed_cred.get("project_id")
+        cred = credentials.Certificate(parsed_cred)
         firebase_admin.initialize_app(cred)
         _firebase_ready = True
     elif Path(cred_path).is_file():
         cred = credentials.Certificate(cred_path)
+        _firebase_project_id = getattr(cred, "project_id", None)
         firebase_admin.initialize_app(cred)
         _firebase_ready = True
 elif firebase_admin._apps:
     _firebase_ready = True
+    _firebase_project_id = getattr(firebase_admin.get_app(), "project_id", None)
 
 security = HTTPBearer(auto_error=False)
 
