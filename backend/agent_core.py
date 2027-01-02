@@ -33,7 +33,7 @@ from tool_approval import request_tool_approval
 
 logger = logging.getLogger(__name__)
 redis_client = redis.from_url(settings.redis_url)
-sync_db_url = settings.database_url.replace("+asyncpg", "")
+sync_db_url = settings.sync_database_url
 _checkpointer_initialized = False
 
 

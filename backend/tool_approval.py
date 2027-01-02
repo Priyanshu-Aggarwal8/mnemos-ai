@@ -31,7 +31,7 @@ def _persist_approval_created(
 ) -> None:
     try:
         import psycopg
-        sync_db_url = settings.database_url.replace("+asyncpg", "")
+        sync_db_url = settings.sync_database_url
         with psycopg.connect(sync_db_url, autocommit=True) as conn:
             with conn.cursor() as cur:
                 cur.execute(
@@ -51,7 +51,7 @@ def _persist_approval_created(
 def _persist_approval_decision(approval_id: str, status: str, decided_by: str | None) -> None:
     try:
         import psycopg
-        sync_db_url = settings.database_url.replace("+asyncpg", "")
+        sync_db_url = settings.sync_database_url
         with psycopg.connect(sync_db_url, autocommit=True) as conn:
             with conn.cursor() as cur:
                 cur.execute(

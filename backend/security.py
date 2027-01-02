@@ -1,4 +1,5 @@
 from pathlib import Path
+import json
 import os
 import firebase_admin
 from firebase_admin import credentials, auth
@@ -14,10 +15,15 @@ LOCAL_DEV_UID = "local-dev-owner"
 
 _firebase_ready = False
 if not settings.local_dev_auth and not firebase_admin._apps:
+    cred_json_env = settings.firebase_credentials_json or os.getenv("FIREBASE_CREDENTIALS_JSON")
     cred_path = os.getenv("GOOGLE_APPLICATION_CREDENTIALS") or str(
         Path(__file__).resolve().parent / "firebase-adminsdk.json"
     )
-    if Path(cred_path).is_file():
+    if cred_json_env:
+        cred = credentials.Certificate(json.loads(cred_json_env))
+        firebase_admin.initialize_app(cred)
+        _firebase_ready = True
+    elif Path(cred_path).is_file():
         cred = credentials.Certificate(cred_path)
         firebase_admin.initialize_app(cred)
         _firebase_ready = True

@@ -1,10 +1,41 @@
 from typing import Optional
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+def _normalize_db_url(raw: str, *, for_asyncpg: bool) -> str:
+    url = (raw or "").strip()
+    if url.startswith("postgres://"):
+        url = "postgresql://" + url[len("postgres://"):]
+    if for_asyncpg and url.startswith("postgresql://"):
+        url = "postgresql+asyncpg://" + url[len("postgresql://"):]
+    if not for_asyncpg and url.startswith("postgresql+asyncpg://"):
+        url = "postgresql://" + url[len("postgresql+asyncpg://"):]
+
+    parts = urlsplit(url)
+    if not parts.query:
+        return url
+    params = dict(parse_qsl(parts.query, keep_blank_values=True))
+    if for_asyncpg:
+        params.pop("channel_binding", None)
+        if "sslmode" in params and "ssl" not in params:
+            sslmode = params.pop("sslmode")
+            if sslmode in ("require", "verify-ca", "verify-full"):
+                params["ssl"] = "require"
+    else:
+        if "ssl" in params and "sslmode" not in params:
+            ssl_val = params.pop("ssl")
+            if ssl_val == "require":
+                params["sslmode"] = "require"
+    return urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(params), parts.fragment))
+
 
 class Settings(BaseSettings):
     database_url: str
     master_encryption_key: str
     redis_url: str
+    extra_cors_origins: str = ""
+    firebase_credentials_json: Optional[str] = None
     require_rag_approval: bool = False
     mcp_timeout_seconds: int = 30
     allow_mcp_stdio: bool = False
@@ -30,5 +61,14 @@ class Settings(BaseSettings):
     llm_max_tokens: int = 192
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    @property
+    def async_database_url(self) -> str:
+        return _normalize_db_url(self.database_url, for_asyncpg=True)
+
+    @property
+    def sync_database_url(self) -> str:
+        return _normalize_db_url(self.database_url, for_asyncpg=False)
+
 
 settings = Settings()

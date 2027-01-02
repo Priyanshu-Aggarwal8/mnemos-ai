@@ -20,12 +20,17 @@ celery_app = Celery(
     backend=settings.redis_url,
 )
 
-# Dedicated queue for GPU-bound tools/workflows (run with `-Q gpu --concurrency=1`).
-celery_app.conf.task_routes = {
-    "worker.execute_gpu_tool": {"queue": "gpu"},
-}
+celery_app.conf.update(
+    task_routes={
+        "worker.execute_gpu_tool": {"queue": "gpu"},
+    },
+    result_expires=300,
+    worker_prefetch_multiplier=1,
+    broker_connection_retry_on_startup=True,
+    broker_transport_options={"visibility_timeout": 3600},
+)
 
-sync_db_url = settings.database_url.replace("+asyncpg", "")
+sync_db_url = settings.sync_database_url
 redis_client = redis.from_url(settings.redis_url)
 
 

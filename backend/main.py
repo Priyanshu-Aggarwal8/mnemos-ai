@@ -123,8 +123,14 @@ origins = [
     "http://localhost:4200",
     "http://127.0.0.1:4200",
     "https://project-dd94ff34-4f30-4abf-bdc.web.app",
-    "https://project-dd94ff34-4f30-4abf-bdc.firebaseapp.com"
+    "https://project-dd94ff34-4f30-4abf-bdc.firebaseapp.com",
+    "https://enterprise-ai-498317.web.app",
+    "https://enterprise-ai-498317.firebaseapp.com",
 ]
+if settings.extra_cors_origins:
+    origins.extend(
+        [o.strip().rstrip("/") for o in settings.extra_cors_origins.split(",") if o.strip()]
+    )
 
 app.add_middleware(
     CORSMiddleware,

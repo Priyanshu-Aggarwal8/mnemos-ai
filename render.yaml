@@ -1,0 +1,35 @@
+services:
+  - type: web
+    name: mnemos-ai-backend
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerContext: ./backend
+    dockerfilePath: ./backend/Dockerfile
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: REDIS_URL
+        sync: false
+      - key: MASTER_ENCRYPTION_KEY
+        sync: false
+      - key: FIREBASE_CREDENTIALS_JSON
+        sync: false
+      - key: RUN_EMBEDDED_WORKER
+        value: "true"
+      - key: LOCAL_DEV_AUTH
+        value: "false"
+      - key: ALLOW_MCP_STDIO
+        value: "false"
+      - key: ALLOW_MCP_PRIVATE_URLS
+        value: "false"
+      - key: EXTRA_CORS_ORIGINS
+        value: "https://project-dd94ff34-4f30-4abf-bdc.web.app,https://project-dd94ff34-4f30-4abf-bdc.firebaseapp.com"
+      - key: EMBEDROUTE_URL
+        sync: false
+      - key: EMBEDROUTE_MODEL
+        value: "bge-small-en-v1.5"
+      - key: EMBEDROUTE_DIMENSIONS
+        value: "384"
