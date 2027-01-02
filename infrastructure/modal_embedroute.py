@@ -37,6 +37,7 @@ server_image = (
     modal.Image.from_dockerfile(
         path=str(Path(EMBEDROUTE_SRC) / "Dockerfile"),
         context_dir=EMBEDROUTE_SRC,
+        add_python="3.12",
     )
     .apt_install("vulkan-tools")
     .env(
