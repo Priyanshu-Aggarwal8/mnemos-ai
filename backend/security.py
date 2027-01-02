@@ -15,7 +15,11 @@ LOCAL_DEV_UID = "local-dev-owner"
 
 _firebase_ready = False
 if not settings.local_dev_auth and not firebase_admin._apps:
-    cred_json_env = settings.firebase_credentials_json or os.getenv("FIREBASE_CREDENTIALS_JSON")
+    cred_json_env = (
+        settings.firebase_credentials_json
+        or os.getenv("FIREBASE_CREDENTIALS_JSON")
+        or os.getenv("FIREBASE_SERVICE_ACCOUNT_JSON")
+    )
     cred_path = os.getenv("GOOGLE_APPLICATION_CREDENTIALS") or str(
         Path(__file__).resolve().parent / "firebase-adminsdk.json"
     )
