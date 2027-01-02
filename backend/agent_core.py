@@ -375,14 +375,53 @@ def run_agent_workflow(
                 json.dumps({"status": "token", "delta": delta}),
             )
 
-    llm = build_chat_model(
-        provider=provider,
-        model_name=model_name,
-        api_key=api_key,
-        base_url=base_url,
-        temperature=0,
-        token_callback=_emit_token,
-    )
+    try:
+        llm = build_chat_model(
+            provider=provider,
+            model_name=model_name,
+            api_key=api_key,
+            base_url=base_url,
+            temperature=0,
+            token_callback=_emit_token,
+        )
+    except Exception as exc:
+        err_msg = str(exc)
+        recorder.record(
+            span_type="error",
+            name=type(exc).__name__,
+            status="error",
+            output_data={"error": err_msg},
+        )
+        _persist_run_and_messages(
+            run_id=run_id,
+            org_id=org_id,
+            session_id=session_id,
+            agent_id=agent_id,
+            task_id=task_id,
+            user_prompt=prompt,
+            assistant_reply=f"Error: {err_msg}",
+            citations=[],
+            status="failed",
+            loop_mode=loop_guard.loop_mode,
+            step_count=0,
+            tool_call_count=0,
+            latency_ms=(time.perf_counter() - run_started) * 1000,
+            root_hash=recorder.root_hash,
+            error_message=err_msg,
+            spans=[s.to_dict() for s in recorder.spans],
+        )
+        terminal_payload = json.dumps(
+            {
+                "status": "failed",
+                "error": err_msg,
+                "result": f"Error: {err_msg}",
+                "run_id": run_id,
+                "root_hash": recorder.root_hash,
+            }
+        )
+        redis_client.set(f"task_last_event:{task_id}", terminal_payload, ex=300)
+        redis_client.publish(channel_name, terminal_payload)
+        return f"Error: {err_msg}"
 
     @tool
     def search_company_documents(query: str) -> str:
@@ -817,17 +856,19 @@ def run_agent_workflow(
             spans=[s.to_dict() for s in recorder.spans],
         )
 
-    final_event_status = "cancelled" if run_status == "cancelled" else "completed"
-    redis_client.publish(
-        channel_name,
-        json.dumps(
-            {
-                "status": final_event_status,
-                "result": final_message,
-                "run_id": run_id,
-                "root_hash": recorder.root_hash,
-                "citations": collected_citations,
-            }
-        ),
+    final_event_status = (
+        "cancelled" if run_status == "cancelled" else ("failed" if run_status == "failed" else "completed")
     )
+    terminal_payload = json.dumps(
+        {
+            "status": final_event_status,
+            "result": final_message or (f"Error: {run_error}" if run_error else ""),
+            "error": run_error,
+            "run_id": run_id,
+            "root_hash": recorder.root_hash,
+            "citations": collected_citations,
+        }
+    )
+    redis_client.set(f"task_last_event:{task_id}", terminal_payload, ex=300)
+    redis_client.publish(channel_name, terminal_payload)
     return final_message

@@ -118,7 +118,9 @@ def execute_agent(prompt: str, org_id: str, session_id: str, agent_id: str | Non
     except Exception as e:
         error_msg = str(e)
         logger.exception("Worker execution error for task %s", task_id)
-        redis_client.publish(channel_name, json.dumps({"status": "failed", "error": error_msg}))
+        fail_payload = json.dumps({"status": "failed", "error": error_msg, "result": f"Error: {error_msg}"})
+        redis_client.set(f"task_last_event:{task_id}", fail_payload, ex=300)
+        redis_client.publish(channel_name, fail_payload)
         _record_usage(
             org_id=org_id,
             agent_id=agent_id,

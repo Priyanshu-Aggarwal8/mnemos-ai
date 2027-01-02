@@ -509,6 +509,13 @@ async def websocket_endpoint(
     await pubsub.subscribe(channel_name)
 
     try:
+        # Replay terminal event if the worker finished before this WebSocket subscribed
+        cached_terminal = await redis_client.get(f"task_last_event:{task_id}")
+        if cached_terminal:
+            raw_text = cached_terminal.decode("utf-8") if isinstance(cached_terminal, bytes) else cached_terminal
+            await websocket.send_text(raw_text)
+            return
+
         async for message in pubsub.listen():
             if message["type"] == "message":
                 data = message["data"].decode("utf-8")
