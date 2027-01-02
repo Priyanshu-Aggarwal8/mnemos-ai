@@ -595,7 +595,7 @@ async def receive_webhook(
     )
     import redis.asyncio as aioredis
     from config import settings
-    r_cli = aioredis.from_url(settings.redis_url)
+    r_cli = aioredis.from_url(settings.normalized_redis_url)
     try:
         await r_cli.set(f"task_org:{task.id}", str(trig.org_id), ex=3600)
     finally:

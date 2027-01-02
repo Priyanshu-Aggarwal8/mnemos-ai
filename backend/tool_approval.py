@@ -8,7 +8,7 @@ import redis
 
 from config import settings
 
-redis_client = redis.from_url(settings.redis_url)
+redis_client = redis.from_url(settings.normalized_redis_url)
 APPROVAL_TIMEOUT_SECONDS = 300
 
 

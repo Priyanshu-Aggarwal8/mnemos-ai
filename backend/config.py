@@ -30,6 +30,22 @@ def _normalize_db_url(raw: str, *, for_asyncpg: bool) -> str:
     return urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(params), parts.fragment))
 
 
+def _normalize_redis_url(raw: str) -> str:
+    url = (raw or "").strip().strip('"').strip("'")
+    for prefix in ("redis-cli -u ", "redis-cli --uri "):
+        if url.lower().startswith(prefix):
+            url = url[len(prefix):].strip().strip('"').strip("'")
+    if url and "://" not in url:
+        url = "redis://" + url
+    if url.startswith("rediss://"):
+        parts = urlsplit(url)
+        params = dict(parse_qsl(parts.query, keep_blank_values=True))
+        if "ssl_cert_reqs" not in params:
+            params["ssl_cert_reqs"] = "CERT_REQUIRED"
+            url = urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(params), parts.fragment))
+    return url
+
+
 class Settings(BaseSettings):
     database_url: str
     master_encryption_key: str
@@ -69,6 +85,10 @@ class Settings(BaseSettings):
     @property
     def sync_database_url(self) -> str:
         return _normalize_db_url(self.database_url, for_asyncpg=False)
+
+    @property
+    def normalized_redis_url(self) -> str:
+        return _normalize_redis_url(self.redis_url)
 
 
 settings = Settings()

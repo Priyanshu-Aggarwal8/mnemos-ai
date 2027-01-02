@@ -163,7 +163,7 @@ async def health_check():
         db_status = f"error: {type(exc).__name__}"
 
     try:
-        r = aioredis.from_url(settings.redis_url)
+        r = aioredis.from_url(settings.normalized_redis_url)
         try:
             await r.ping()
         finally:

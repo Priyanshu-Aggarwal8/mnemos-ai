@@ -16,8 +16,8 @@ logger = logging.getLogger(__name__)
 
 celery_app = Celery(
     "agent_worker",
-    broker=settings.redis_url,
-    backend=settings.redis_url,
+    broker=settings.normalized_redis_url,
+    backend=settings.normalized_redis_url,
 )
 
 celery_app.conf.update(
@@ -31,7 +31,7 @@ celery_app.conf.update(
 )
 
 sync_db_url = settings.sync_database_url
-redis_client = redis.from_url(settings.redis_url)
+redis_client = redis.from_url(settings.normalized_redis_url)
 
 
 def _record_usage(

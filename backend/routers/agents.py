@@ -173,7 +173,7 @@ async def run_agent(
     )
 
     ws_ticket = secrets.token_urlsafe(24)
-    redis_client = aioredis.from_url(settings.redis_url)
+    redis_client = aioredis.from_url(settings.normalized_redis_url)
     try:
         await redis_client.set(
             f"ws_ticket:{ws_ticket}",
@@ -220,7 +220,7 @@ async def cancel_agent_task(
     task_id: str,
     current_user: models.User = Depends(require_organization),
 ):
-    redis_client = aioredis.from_url(settings.redis_url)
+    redis_client = aioredis.from_url(settings.normalized_redis_url)
     try:
         raw_owner = await redis_client.get(f"task_org:{task_id}")
         owner_org = raw_owner.decode("utf-8") if isinstance(raw_owner, bytes) else raw_owner
@@ -482,7 +482,7 @@ async def websocket_endpoint(
         await websocket.close(code=4401)
         return
 
-    redis_client = aioredis.from_url(settings.redis_url)
+    redis_client = aioredis.from_url(settings.normalized_redis_url)
     ticket_key = f"ws_ticket:{ticket}"
     raw_ticket = await redis_client.getdel(ticket_key)
     if not raw_ticket:
