@@ -409,12 +409,15 @@ export class CreateAgentComponent implements OnInit, OnDestroy {
 
   bindNodeTool(node: GraphNode, toolId: string): void {
     const tool = this.availableTools.find((t) => t.id === toolId);
-    if (tool) {
-      node.label = tool.name;
-      node.sub = tool.runtime || 'cpu_sandbox';
-      if (!this.selectedToolIds.includes(tool.id)) {
-        this.selectedToolIds = [...this.selectedToolIds, tool.id];
-      }
+    if (!tool) return;
+    const duplicate = this.nodes.some((n) => n.id !== node.id && n.kind === 'tool' && n.refId === toolId);
+    if (duplicate) {
+      this.toast.push(`'${tool.name}' is already bound on another node.`, 'info');
+    }
+    node.label = tool.name;
+    node.sub = tool.runtime || 'cpu_sandbox';
+    if (!this.selectedToolIds.includes(tool.id)) {
+      this.selectedToolIds = [...this.selectedToolIds, tool.id];
     }
   }
 
@@ -436,14 +439,17 @@ export class CreateAgentComponent implements OnInit, OnDestroy {
   }
 
   autoLayout(): void {
-    const columns: NodeKind[][] = [
-      ['trigger'],
-      ['hook', 'skill', 'rag', 'tool', 'mcp', 'router'],
-      ['agent'],
-      ['loop']
-    ];
-    columns.forEach((kinds, colIdx) => {
-      const colNodes = this.nodes.filter((n) => kinds.includes(n.kind));
+    const isPostHook = (n: GraphNode): boolean =>
+      n.kind === 'hook' && ['after_model', 'after_agent'].includes(String(n.config?.['event'] || ''));
+
+    const col0 = this.nodes.filter((n) => n.kind === 'trigger');
+    const col1 = this.nodes.filter(
+      (n) => ['skill', 'rag', 'tool', 'mcp', 'router'].includes(n.kind) || (n.kind === 'hook' && !isPostHook(n))
+    );
+    const col2 = this.nodes.filter((n) => n.kind === 'agent');
+    const col3 = this.nodes.filter((n) => n.kind === 'loop' || isPostHook(n));
+
+    [col0, col1, col2, col3].forEach((colNodes, colIdx) => {
       colNodes.forEach((n, rowIdx) => {
         n.x = 24 + colIdx * 204;
         n.y = 60 + rowIdx * 98;
@@ -543,6 +549,7 @@ export class CreateAgentComponent implements OnInit, OnDestroy {
     this.selectedToolIds = [];
     this.selectedMcpServerIds = [];
     this.initDefaultGraph();
+    this.viewMode = 'canvas';
   }
 
   editAgent(agent: AgentDefinition): void {

@@ -702,13 +702,13 @@ def run_agent_workflow(
             )
             config = {"configurable": {"thread_id": session_id}}
 
+            step_start = time.perf_counter()
             for event in agent_executor.stream(
                 {"messages": [("user", effective_prompt)]},
                 config=config,
             ):
                 loop_guard.check_step()
                 for node_name, node_data in event.items():
-                    step_start = time.perf_counter()
                     if node_name == "agent":
                         _emit_node("llm", "active")
                         msg = "Agent is reasoning..."
@@ -763,6 +763,7 @@ def run_agent_workflow(
                         channel_name,
                         json.dumps({"status": "processing", "step": node_name, "message": msg}),
                     )
+                    step_start = time.perf_counter()
     except LoopGuardTripped as exc:
         run_status = "cancelled" if exc.code == "cancelled" else "halted"
         run_error = exc.reason
