@@ -42,6 +42,7 @@ async def create_organization(
         invite_code=secrets.token_urlsafe(12),
     )
     db.add(new_org)
+    await db.flush()
 
     current_user.org_id = new_org.id
     current_user.role = "owner"
