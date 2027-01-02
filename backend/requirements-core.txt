@@ -1,9 +1,7 @@
-"""Minimal core dependencies for Mnemos AI without PyTorch/CUDA bloat.
-
-Use with EmbedRoute (`EMBEDROUTE_URL`) for zero-CUDA GPU embeddings, reranking,
-and routing. For local CPU/PyTorch embeddings, also install
-`requirements-local-embeddings.txt`.
-"""
+# Minimal core dependencies for Mnemos AI without PyTorch/CUDA bloat.
+# Use with EmbedRoute (EMBEDROUTE_URL) for zero-CUDA GPU embeddings, reranking,
+# and routing. For local CPU/PyTorch embeddings, also install
+# requirements-local-embeddings.txt.
 fastapi==0.111.0
 uvicorn[standard]==0.30.1
 pydantic==2.13.4
